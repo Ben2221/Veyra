@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Veyra message envelope v1",
+  "description": "Wraps every Kafka message. Consumers must ignore unknown properties.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "eventVersion",
+    "aggregateId",
+    "occurredAt",
+    "correlationId",
+    "causationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per message; the consumer deduplication key"
+    },
+    "eventType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z]+$"
+    },
+    "eventVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Major version of the payload schema"
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Entity the message is about. Not necessarily the partition key."
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time the change was made"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Constant across one business flow"
+    },
+    "causationId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "eventId of the message that caused this one; null when an API request did"
+    },
+    "payload": {
+      "type": "object"
+    }
+  }
+}

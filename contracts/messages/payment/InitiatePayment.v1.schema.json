@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InitiatePayment v1 payload",
+  "description": "Create a payment for the authoritative order total.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "customerId",
+    "amount",
+    "payBefore"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "amount": {
+      "type": "object",
+      "required": [
+        "amountMinor",
+        "currency"
+      ],
+      "properties": {
+        "amountMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Amount in minor units, e.g. cents"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    },
+    "payBefore": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "customerId": "0197a1c0-0000-7000-8000-000000000002",
+      "amount": {
+        "amountMinor": 3600,
+        "currency": "USD"
+      },
+      "payBefore": "2026-12-16T10:45:30Z"
+    }
+  ]
+}

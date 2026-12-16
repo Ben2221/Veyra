@@ -1,0 +1,80 @@
+# Deployment
+
+## Development
+
+Requirements: Docker Engine with Compose v2, and Bash with `curl`. On Windows, use WSL 2 or Git Bash. The container memory limits add up to about 4.4 GB; normal use should be lower, and will be measured once the stack has run.
+
+```bash
+scripts/init-env.sh        # creates .env with random secrets
+docker compose up -d
+scripts/verify-infra.sh    # tests behaviour, not only container status
+```
+
+| Service | Address | Sign-in |
+|---|---|---|
+| Grafana | http://localhost:3000 | `admin` and `GRAFANA_ADMIN_PASSWORD` from `.env` |
+| Prometheus | http://localhost:9090 | None |
+| Kafka UI | http://localhost:8090 | None |
+| Mailpit | http://localhost:8025 | None |
+| Tempo | http://localhost:3200 | None; use Grafana |
+| PostgreSQL | `localhost:5433` | `veyra_<service>` and its password |
+| Redis cache, cart | `localhost:6379`, `localhost:6380` | Password only |
+| Kafka | `localhost:29092` | None |
+
+PostgreSQL uses 5433 to avoid a native installation on 5432. All ports can be changed in `.env`.
+
+Stop with `docker compose down`. Adding `-v` also **deletes all data**.
+
+### Troubleshooting
+
+- **`run scripts/init-env.sh` error from Compose:** `.env` is missing or incomplete.
+- **Password authentication fails after recreating `.env`:** PostgreSQL keeps the passwords from its first start. Restore the old `.env`, or reset with `docker compose down -v`.
+- **`bad interpreter` or `\r` errors:** a script has Windows line endings. `.gitattributes` prevents this in a fresh clone.
+- **`kafka-init` shows `Exited (0)`:** this is correct. It creates the topics and stops.
+
+## Topology
+
+This is the production target, not something that exists today.
+
+```mermaid
+flowchart TB
+    Internet --> LB["TLS load balancer"]
+    LB --> Nginx["Nginx: frontend files and proxy"]
+    Nginx --> GW["API Gateway, 2 or more"]
+
+    subgraph Private["Private network"]
+        GW --> Svc["Veyra services, 2 or more each"]
+        Svc --> PG[("Managed PostgreSQL<br/>multi-zone")]
+        Svc --> RC[("Managed Redis: cart")]
+        Svc --> RK[("Managed Redis: cache")]
+        Svc --> K{{"Managed Kafka, 3 brokers"}}
+        Svc --> T["Tempo"]
+        Prom["Prometheus"] --> Svc
+        G["Grafana"] --> Prom
+        G --> T
+    end
+
+    Svc --> Pay["Payment provider"]
+    Svc --> Mail["Email provider"]
+```
+
+## Single host
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml up -d
+```
+
+This publishes no ports, isolates the data network, rotates logs and always restarts containers. It suits a demonstration server. One host is still a single point of failure, and it becomes reachable only when Nginx and the gateway are added.
+
+## Cloud requirements
+
+Phase 8 selects a provider and adds step-by-step instructions. Any target must provide:
+
+- **PostgreSQL:** managed, multi-zone, with point-in-time recovery. Services may share a server at first, because the databases are already separate.
+- **Kafka:** three brokers, replication factor 3, `min.insync.replicas=2`, TLS and authentication. Each service may access only its own topics.
+- **Redis:** separate cache and cart instances, and a replica for the cart.
+- **Secrets:** a secret manager, not a `.env` file.
+- **Encryption:** TLS for all traffic, including internal traffic.
+- **Migrations:** run as a separate step before the new version starts, using a different database role from the application.
+- **Releases:** rolling, with readiness checks and graceful shutdown. Migrations must work with both the old and the new version.
+- **Recovery:** restoring a backup must be practised. Databases restored to different moments will disagree, so reconciliation between orders, payments and stock is part of the procedure.

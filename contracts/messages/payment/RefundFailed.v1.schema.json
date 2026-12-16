@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RefundFailed v1 payload",
+  "description": "Retries are exhausted or the provider rejected the refund. An operator must act.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "paymentId",
+    "refundId",
+    "reason"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "paymentId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "refundId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "paymentId": "0197a1c0-0000-7000-8000-000000000004",
+      "refundId": "0197a1c0-0000-7000-8000-000000000005",
+      "reason": "provider_rejected"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ShipmentCreated v1 payload",
+  "description": "Goods left the warehouse. Inventory deducts on-hand stock.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "fulfillmentId",
+    "shipmentId",
+    "warehouseId",
+    "carrier",
+    "trackingNumber",
+    "shippedAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "fulfillmentId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shipmentId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "warehouseId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "carrier": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trackingNumber": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shippedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "fulfillmentId": "0197a1c0-0000-7000-8000-000000000006",
+      "shipmentId": "0197a1c0-0000-7000-8000-000000000007",
+      "warehouseId": "0197a1c0-0000-7000-8000-000000000008",
+      "carrier": "Sample Carrier",
+      "trackingNumber": "SAMPLE-0001",
+      "shippedAt": "2026-12-16T10:15:30Z"
+    }
+  ]
+}

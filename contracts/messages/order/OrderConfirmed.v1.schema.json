@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderConfirmed v1 payload",
+  "description": "The order is paid and its stock is committed.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "customerId",
+    "cartId",
+    "total",
+    "confirmedAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "cartId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "total": {
+      "type": "object",
+      "required": [
+        "amountMinor",
+        "currency"
+      ],
+      "properties": {
+        "amountMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Amount in minor units, e.g. cents"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    },
+    "confirmedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "customerId": "0197a1c0-0000-7000-8000-000000000002",
+      "cartId": "0197a1c0-0000-7000-8000-000000000013",
+      "total": {
+        "amountMinor": 3600,
+        "currency": "USD"
+      },
+      "confirmedAt": "2026-12-16T10:15:30Z"
+    }
+  ]
+}

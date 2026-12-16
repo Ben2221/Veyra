@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InventoryCommitFailed v1 payload",
+  "description": "The hold expired and the stock could not be re-acquired. The paid order must be refunded.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "reservationId",
+    "unavailableSkus"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reservationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "unavailableSkus": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "reservationId": "0197a1c0-0000-7000-8000-000000000003",
+      "unavailableSkus": [
+        "VYR-MUG-BLK"
+      ]
+    }
+  ]
+}

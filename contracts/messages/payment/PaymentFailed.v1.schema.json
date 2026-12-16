@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PaymentFailed v1 payload",
+  "description": "Terminal: this payment can no longer succeed. A single declined card is not terminal and is not published.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "paymentId",
+    "reason"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "paymentId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Null when the payment was cancelled before it was created"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "ATTEMPTS_EXHAUSTED",
+        "EXPIRED",
+        "CANCELLED",
+        "PROVIDER_REJECTED"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "paymentId": "0197a1c0-0000-7000-8000-000000000004",
+      "reason": "EXPIRED"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InventoryReservationFailed v1 payload",
+  "description": "Nothing was held.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "reason",
+    "unavailableSkus"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "INSUFFICIENT_STOCK",
+        "UNKNOWN_SKU",
+        "ORDER_ALREADY_RELEASED"
+      ]
+    },
+    "unavailableSkus": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "reason": "INSUFFICIENT_STOCK",
+      "unavailableSkus": [
+        "VYR-MUG-BLK"
+      ]
+    }
+  ]
+}

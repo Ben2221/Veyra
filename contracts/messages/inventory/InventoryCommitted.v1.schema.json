@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InventoryCommitted v1 payload",
+  "description": "The reservation is permanent. If the hold had expired, stock was re-acquired, so warehouseId may differ from InventoryReserved.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "reservationId",
+    "warehouseId"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reservationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "warehouseId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "reservationId": "0197a1c0-0000-7000-8000-000000000003",
+      "warehouseId": "0197a1c0-0000-7000-8000-000000000008"
+    }
+  ]
+}

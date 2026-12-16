@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ShipmentDelivered v1 payload",
+  "description": "The shipment reached the customer.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "shipmentId",
+    "deliveredAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shipmentId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "deliveredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "shipmentId": "0197a1c0-0000-7000-8000-000000000007",
+      "deliveredAt": "2026-12-16T10:15:30Z"
+    }
+  ]
+}

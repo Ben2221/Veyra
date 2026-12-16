@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RefundPayment v1 payload",
+  "description": "Refund a captured payment. refundId is the idempotency key.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "refundId",
+    "amount",
+    "reason"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "refundId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "amount": {
+      "type": "object",
+      "required": [
+        "amountMinor",
+        "currency"
+      ],
+      "properties": {
+        "amountMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Amount in minor units, e.g. cents"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "ORDER_CANCELLED",
+        "STOCK_UNAVAILABLE",
+        "ADMIN_REQUEST"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "refundId": "0197a1c0-0000-7000-8000-000000000005",
+      "amount": {
+        "amountMinor": 3600,
+        "currency": "USD"
+      },
+      "reason": "ORDER_CANCELLED"
+    }
+  ]
+}

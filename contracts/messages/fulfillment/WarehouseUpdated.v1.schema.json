@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WarehouseUpdated v1 payload",
+  "description": "Full warehouse state after creation or change, including current load.",
+  "type": "object",
+  "required": [
+    "warehouseId",
+    "code",
+    "name",
+    "active",
+    "priority",
+    "dailyCapacity",
+    "openOrders",
+    "version"
+  ],
+  "properties": {
+    "warehouseId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "dailyCapacity": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "openOrders": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "examples": [
+    {
+      "warehouseId": "0197a1c0-0000-7000-8000-000000000008",
+      "code": "EAST-1",
+      "name": "East Fulfillment Centre",
+      "active": true,
+      "priority": 1,
+      "dailyCapacity": 500,
+      "openOrders": 42,
+      "version": 3
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FulfillmentCancellationRejected v1 payload",
+  "description": "The order had already shipped.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "fulfillmentId",
+    "shipmentId"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "fulfillmentId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shipmentId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "fulfillmentId": "0197a1c0-0000-7000-8000-000000000006",
+      "shipmentId": "0197a1c0-0000-7000-8000-000000000007"
+    }
+  ]
+}

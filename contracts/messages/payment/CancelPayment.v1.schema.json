@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CancelPayment v1 payload",
+  "description": "Close the payment if it has not succeeded. The provider decides; the reply is PaymentFailed or PaymentSucceeded.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "reason"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "EXPIRED",
+        "ORDER_CANCELLED"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "reason": "EXPIRED"
+    }
+  ]
+}

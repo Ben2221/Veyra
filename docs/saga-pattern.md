@@ -1,0 +1,165 @@
+# Order saga, outbox and failure handling
+
+The Order Service orchestrates the saga. It stores the current step in `order_sagas`, sends commands over Kafka and reacts to the replies. [ADR 0002](adr/0002-orchestrated-saga-over-kafka.md) explains why orchestration was chosen over choreography.
+
+## Successful order
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Customer
+    participant O as Order
+    participant I as Inventory
+    participant P as Payment
+    participant X as Payment provider
+    participant F as Fulfillment
+    participant N as Notification
+
+    C->>O: POST /orders with Idempotency-Key
+    O->>O: Check cart and prices, save PENDING
+    O-->>C: 201 Created
+    O-)I: ReserveInventory
+    I-)O: InventoryReserved
+    Note over O: INVENTORY_RESERVED
+    O-)P: InitiatePayment
+    P->>X: Create payment
+    P-)O: PaymentInitiated
+    Note over O: PAYMENT_PENDING
+    C->>P: POST /payments
+    P-->>C: Client secret
+    C->>X: Pay
+    X->>P: Signed webhook
+    P-)O: PaymentSucceeded
+    O-)I: CommitReservation
+    I-)O: InventoryCommitted
+    Note over O: CONFIRMED
+    O-)F: FulfillmentRequested
+    O-)N: OrderConfirmed
+```
+
+### The added commit step
+
+The brief confirms the order directly after payment. Veyra adds `CommitReservation` in between. A reservation expires so that abandoned checkouts do not hold stock forever, and a payment can succeed just as that happens. Without the extra step, an order could be confirmed for stock that had already been sold to someone else.
+
+If the hold has expired, Inventory tries to take the stock again in the same transaction. If that fails, it replies `InventoryCommitFailed` and the saga refunds the customer.
+
+## Compensation
+
+| Failure | Response | Final state |
+|---|---|---|
+| Not enough stock | Nothing to undo | `FAILED` |
+| Payment fails for good | `ReleaseInventory` | `FAILED` |
+| Paid, but the stock was lost | `RefundPayment` | `REFUNDED` |
+| Cancelled before a payment was requested | `ReleaseInventory` | `CANCELLED` |
+| Cancelled while payment is open | `CancelPayment`, then `ReleaseInventory`; also `RefundPayment` if it had succeeded | `CANCELLED` or `REFUNDED` |
+| Cancelled after confirmation, not shipped | `CancelFulfillment`, then `ReleaseInventory` and `RefundPayment` | `REFUNDED` |
+| Cancelled, but already shipped | Reject the cancellation | `SHIPPED` |
+| Refund fails | Retry, then flag for an operator | Stays `REFUND_PENDING` |
+
+One declined card is not a failed payment. The customer can try another card until the payment window closes.
+
+## Payment timeout
+
+```mermaid
+sequenceDiagram
+    participant O as Order
+    participant P as Payment
+    participant X as Payment provider
+    participant I as Inventory
+
+    Note over O: 15 minute payment window ends
+    O-)P: CancelPayment
+    P->>X: Cancel this payment
+    alt Cancelled
+        X-->>P: Cancelled
+        P-)O: PaymentFailed, reason EXPIRED
+        O-)I: ReleaseInventory
+        Note over O: FAILED
+    else The customer had already paid
+        X-->>P: Cannot cancel, already succeeded
+        P-)O: PaymentSucceeded
+        O-)I: CommitReservation
+    else Provider unreachable
+        P->>P: Retry with backoff, report nothing
+        Note over O: Still PAYMENT_PENDING, operator alerted
+    end
+```
+
+A timeout means "unknown", not "failed". Releasing stock on a timeout alone could sell the goods of a customer who has paid. Asking the provider to cancel settles the question, because afterwards the payment can no longer succeed.
+
+## Deadlines
+
+A scheduled job in the Order Service finds sagas past their deadline using `FOR UPDATE SKIP LOCKED`, so several instances can run it safely.
+
+| Waiting for | Deadline | When it passes |
+|---|---|---|
+| Reply to `ReserveInventory`, `InitiatePayment`, `CommitReservation` or `ReleaseInventory` | 60 s | Resend the command. After 5 attempts, set `needs_attention` |
+| Customer payment | 15 min | Send `CancelPayment` |
+| Reply to `CancelPayment` | 2 min | Resend, with increasing delay, until answered. Alert after 5 attempts |
+| Reply to `CancelFulfillment` | 2 min | Resend. After 5 attempts, set `needs_attention` |
+| `RefundCompleted` | 24 h | Set `needs_attention` |
+
+A resent command is a new message with a new `eventId`, because the original ID might already be recorded as processed. The handler recognises it by its business key, such as the order ID, and repeats its earlier reply. A reservation lasts 30 minutes, twice the payment window, so expiry is a safety net and not the normal way stock is released.
+
+## Transactional outbox
+
+Writing to the database and then to Kafka can fail between the two. Instead, the message is written to `outbox_messages` in the business transaction, and a publisher sends it afterwards.
+
+```mermaid
+flowchart LR
+    T["One transaction:<br/>state change + outbox row"] --> DB[(Service database)]
+    DB --> Pub["Publisher<br/>one active per service"]
+    Pub -->|acks=all| K{{Kafka}}
+    K --> Con["Consumer transaction:<br/>processed_messages + state change"]
+```
+
+**Delivery guarantee:** at least once from producer to consumer. Combined with the consumer's deduplication row, the *effect* on the consumer's database happens once. Effects outside a database, such as sending an email, can in rare cases repeat.
+
+**Publisher loop:**
+
+1. Begin a transaction and call `pg_try_advisory_xact_lock`. If another instance holds the lock, stop.
+2. Read up to 100 unpublished rows in `id` order.
+3. Send them with an idempotent producer and wait for every acknowledgement.
+4. Mark the acknowledged rows as published, and commit.
+
+| Problem | Behaviour |
+|---|---|
+| Publisher crashes before sending | The rows are still unpublished; the next run sends them |
+| Publisher crashes after sending but before committing | The rows are sent again; consumers deduplicate by `eventId` |
+| Kafka is down | Business transactions continue and the outbox grows. A metric tracks the age of the oldest row |
+| One message can never be sent, for example because it is too large | It is parked after 10 attempts with an alert. Later rows with the same partition key wait behind it, so order is kept |
+| Table growth | A daily job deletes rows published more than 3 days ago |
+
+**Ordering.** Identity values are assigned before commit, so a lower `id` can become visible after a higher one. The publisher therefore searches for *unpublished* rows and never for "`id` greater than the last one sent", which would skip rows. Two changes to the same aggregate cannot be reordered, because the second waits for the first one's row lock before it inserts its outbox row. Sending must also be sequential per key, which is why only one publisher per service may be active.
+
+## Consumer error handling
+
+| Error | Example | Handling |
+|---|---|---|
+| Temporary | Database unavailable, deadlock, timeout | Retry after 1, 2, 4, 8 and 16 s, then dead letter topic |
+| Permanent | Invalid JSON, unknown major version, impossible state | Dead letter topic immediately |
+| Duplicate | `eventId` already recorded | Acknowledge and skip |
+| Business rejection | Not enough stock | Not an error: publish the failure event |
+
+**Retries block the partition on purpose.** Retry topics would let a later message for the same order overtake an earlier one. The total delay is about 31 seconds, well below Kafka's default 5 minute poll limit. The Notification Service is the exception: the order of its emails matters little, so it uses retry topics and a slow mail server does not hold up other messages.
+
+If `ReleaseInventory` still arrives before `ReserveInventory`, for example after a dead letter replay, Inventory stores a released reservation for that order. The late reserve finds it and is refused, so no stock is stranded. Payment does the same when `CancelPayment` arrives first.
+
+**Dead letter topics** are named `<topic>.<consumer>.dlt`. The consumer is part of the name because each group fails independently, and a replay must reach only the group that failed. Replaying is a manual operator action after the cause is fixed, and is safe because consumers deduplicate.
+
+## Idempotency
+
+| Operation | Key | Enforced by |
+|---|---|---|
+| Create order | `Idempotency-Key` header per customer | Primary key `(customer_id, key)`. The same key with a different body returns `422` |
+| Reserve stock | Order ID | `UNIQUE (order_id)` on reservations |
+| Initiate payment | Order ID | `UNIQUE (order_id)` on payments, plus the provider's idempotency key |
+| Webhook | Provider event ID | Primary key `(provider, provider_event_id)` |
+| Refund | Refund ID | Primary key, plus the provider's idempotency key |
+| Any message | `eventId` per consumer | Primary key `(consumer, event_id)` |
+
+Two simultaneous order requests with one key are settled by the database. The second insert waits for the first transaction, then finds the key and returns the original order.
+
+## Operator recovery
+
+Sagas with `needs_attention` and messages in dead letter topics both raise alerts. An operator can resend the current step, replay a dead letter, or record a refund that was made in the provider's dashboard. Each action is written to the audit log. These tools are built in Phase 5.

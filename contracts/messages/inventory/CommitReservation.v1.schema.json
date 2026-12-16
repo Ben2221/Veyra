@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CommitReservation v1 payload",
+  "description": "Payment succeeded: make the hold permanent so that it can no longer expire.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "reservationId"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reservationId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "reservationId": "0197a1c0-0000-7000-8000-000000000003"
+    }
+  ]
+}

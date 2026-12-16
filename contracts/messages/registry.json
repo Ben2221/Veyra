@@ -1,0 +1,412 @@
+{
+  "description": "Machine-readable index of every Veyra Kafka message. scripts/validate_contracts.py checks it against the schemas, infra/kafka/topics.txt and docs/event-catalog.md.",
+  "messages": [
+    {
+      "type": "ProductCreated",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.catalog.events",
+      "partitionKey": "productId",
+      "producer": "catalog",
+      "consumers": [
+        "analytics"
+      ],
+      "schema": "catalog/ProductCreated.v1.schema.json"
+    },
+    {
+      "type": "ProductUpdated",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.catalog.events",
+      "partitionKey": "productId",
+      "producer": "catalog",
+      "consumers": [
+        "analytics"
+      ],
+      "schema": "catalog/ProductUpdated.v1.schema.json"
+    },
+    {
+      "type": "ReserveInventory",
+      "version": 1,
+      "kind": "command",
+      "topic": "veyra.inventory.commands",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "inventory"
+      ],
+      "schema": "inventory/ReserveInventory.v1.schema.json"
+    },
+    {
+      "type": "CommitReservation",
+      "version": 1,
+      "kind": "command",
+      "topic": "veyra.inventory.commands",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "inventory"
+      ],
+      "schema": "inventory/CommitReservation.v1.schema.json"
+    },
+    {
+      "type": "ReleaseInventory",
+      "version": 1,
+      "kind": "command",
+      "topic": "veyra.inventory.commands",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "inventory"
+      ],
+      "schema": "inventory/ReleaseInventory.v1.schema.json"
+    },
+    {
+      "type": "InventoryReserved",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.inventory.events",
+      "partitionKey": "orderId",
+      "producer": "inventory",
+      "consumers": [
+        "order"
+      ],
+      "schema": "inventory/InventoryReserved.v1.schema.json"
+    },
+    {
+      "type": "InventoryReservationFailed",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.inventory.events",
+      "partitionKey": "orderId",
+      "producer": "inventory",
+      "consumers": [
+        "order",
+        "analytics"
+      ],
+      "schema": "inventory/InventoryReservationFailed.v1.schema.json"
+    },
+    {
+      "type": "InventoryCommitted",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.inventory.events",
+      "partitionKey": "orderId",
+      "producer": "inventory",
+      "consumers": [
+        "order"
+      ],
+      "schema": "inventory/InventoryCommitted.v1.schema.json"
+    },
+    {
+      "type": "InventoryCommitFailed",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.inventory.events",
+      "partitionKey": "orderId",
+      "producer": "inventory",
+      "consumers": [
+        "order",
+        "analytics"
+      ],
+      "schema": "inventory/InventoryCommitFailed.v1.schema.json"
+    },
+    {
+      "type": "InventoryReleased",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.inventory.events",
+      "partitionKey": "orderId",
+      "producer": "inventory",
+      "consumers": [
+        "order"
+      ],
+      "schema": "inventory/InventoryReleased.v1.schema.json"
+    },
+    {
+      "type": "StockLevelChanged",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.inventory.stock.events",
+      "partitionKey": "sku",
+      "producer": "inventory",
+      "consumers": [
+        "catalog",
+        "analytics"
+      ],
+      "schema": "inventory/StockLevelChanged.v1.schema.json"
+    },
+    {
+      "type": "OrderCreated",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.order.events",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "notification",
+        "analytics"
+      ],
+      "schema": "order/OrderCreated.v1.schema.json"
+    },
+    {
+      "type": "OrderConfirmed",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.order.events",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "cart",
+        "notification",
+        "analytics"
+      ],
+      "schema": "order/OrderConfirmed.v1.schema.json"
+    },
+    {
+      "type": "OrderCancelled",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.order.events",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "notification",
+        "analytics"
+      ],
+      "schema": "order/OrderCancelled.v1.schema.json"
+    },
+    {
+      "type": "OrderFailed",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.order.events",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "notification",
+        "analytics"
+      ],
+      "schema": "order/OrderFailed.v1.schema.json"
+    },
+    {
+      "type": "InitiatePayment",
+      "version": 1,
+      "kind": "command",
+      "topic": "veyra.payment.commands",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "payment"
+      ],
+      "schema": "payment/InitiatePayment.v1.schema.json"
+    },
+    {
+      "type": "CancelPayment",
+      "version": 1,
+      "kind": "command",
+      "topic": "veyra.payment.commands",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "payment"
+      ],
+      "schema": "payment/CancelPayment.v1.schema.json"
+    },
+    {
+      "type": "RefundPayment",
+      "version": 1,
+      "kind": "command",
+      "topic": "veyra.payment.commands",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "payment"
+      ],
+      "schema": "payment/RefundPayment.v1.schema.json"
+    },
+    {
+      "type": "PaymentInitiated",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.payment.events",
+      "partitionKey": "orderId",
+      "producer": "payment",
+      "consumers": [
+        "order"
+      ],
+      "schema": "payment/PaymentInitiated.v1.schema.json"
+    },
+    {
+      "type": "PaymentSucceeded",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.payment.events",
+      "partitionKey": "orderId",
+      "producer": "payment",
+      "consumers": [
+        "order",
+        "notification",
+        "analytics"
+      ],
+      "schema": "payment/PaymentSucceeded.v1.schema.json"
+    },
+    {
+      "type": "PaymentFailed",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.payment.events",
+      "partitionKey": "orderId",
+      "producer": "payment",
+      "consumers": [
+        "order",
+        "notification",
+        "analytics"
+      ],
+      "schema": "payment/PaymentFailed.v1.schema.json"
+    },
+    {
+      "type": "RefundInitiated",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.payment.events",
+      "partitionKey": "orderId",
+      "producer": "payment",
+      "consumers": [
+        "order"
+      ],
+      "schema": "payment/RefundInitiated.v1.schema.json"
+    },
+    {
+      "type": "RefundCompleted",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.payment.events",
+      "partitionKey": "orderId",
+      "producer": "payment",
+      "consumers": [
+        "order",
+        "notification",
+        "analytics"
+      ],
+      "schema": "payment/RefundCompleted.v1.schema.json"
+    },
+    {
+      "type": "RefundFailed",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.payment.events",
+      "partitionKey": "orderId",
+      "producer": "payment",
+      "consumers": [
+        "order",
+        "analytics"
+      ],
+      "schema": "payment/RefundFailed.v1.schema.json"
+    },
+    {
+      "type": "FulfillmentRequested",
+      "version": 1,
+      "kind": "command",
+      "topic": "veyra.fulfillment.commands",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "fulfillment"
+      ],
+      "schema": "fulfillment/FulfillmentRequested.v1.schema.json"
+    },
+    {
+      "type": "CancelFulfillment",
+      "version": 1,
+      "kind": "command",
+      "topic": "veyra.fulfillment.commands",
+      "partitionKey": "orderId",
+      "producer": "order",
+      "consumers": [
+        "fulfillment"
+      ],
+      "schema": "fulfillment/CancelFulfillment.v1.schema.json"
+    },
+    {
+      "type": "FulfillmentStarted",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.fulfillment.events",
+      "partitionKey": "orderId",
+      "producer": "fulfillment",
+      "consumers": [
+        "order",
+        "analytics"
+      ],
+      "schema": "fulfillment/FulfillmentStarted.v1.schema.json"
+    },
+    {
+      "type": "FulfillmentCancelled",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.fulfillment.events",
+      "partitionKey": "orderId",
+      "producer": "fulfillment",
+      "consumers": [
+        "order",
+        "analytics"
+      ],
+      "schema": "fulfillment/FulfillmentCancelled.v1.schema.json"
+    },
+    {
+      "type": "FulfillmentCancellationRejected",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.fulfillment.events",
+      "partitionKey": "orderId",
+      "producer": "fulfillment",
+      "consumers": [
+        "order"
+      ],
+      "schema": "fulfillment/FulfillmentCancellationRejected.v1.schema.json"
+    },
+    {
+      "type": "ShipmentCreated",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.fulfillment.events",
+      "partitionKey": "orderId",
+      "producer": "fulfillment",
+      "consumers": [
+        "order",
+        "inventory",
+        "notification",
+        "analytics"
+      ],
+      "schema": "fulfillment/ShipmentCreated.v1.schema.json"
+    },
+    {
+      "type": "ShipmentDelivered",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.fulfillment.events",
+      "partitionKey": "orderId",
+      "producer": "fulfillment",
+      "consumers": [
+        "order",
+        "notification",
+        "analytics"
+      ],
+      "schema": "fulfillment/ShipmentDelivered.v1.schema.json"
+    },
+    {
+      "type": "WarehouseUpdated",
+      "version": 1,
+      "kind": "event",
+      "topic": "veyra.fulfillment.warehouse.events",
+      "partitionKey": "warehouseId",
+      "producer": "fulfillment",
+      "consumers": [
+        "inventory",
+        "analytics"
+      ],
+      "schema": "fulfillment/WarehouseUpdated.v1.schema.json"
+    }
+  ]
+}

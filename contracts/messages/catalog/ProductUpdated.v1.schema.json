@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProductUpdated v1 payload",
+  "description": "Full product state after a change. Archiving is an update with status ARCHIVED.",
+  "type": "object",
+  "required": [
+    "productId",
+    "name",
+    "categoryId",
+    "status",
+    "version",
+    "variants"
+  ],
+  "properties": {
+    "productId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "categoryId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "DRAFT",
+        "ACTIVE",
+        "ARCHIVED"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "variants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "variantId",
+          "sku",
+          "price"
+        ],
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string",
+            "minLength": 1
+          },
+          "price": {
+            "type": "object",
+            "required": [
+              "amountMinor",
+              "currency"
+            ],
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Amount in minor units, e.g. cents"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "productId": "0197a1c0-0000-7000-8000-000000000009",
+      "name": "Stoneware Mug",
+      "categoryId": "0197a1c0-0000-7000-8000-000000000010",
+      "status": "ACTIVE",
+      "version": 1,
+      "variants": [
+        {
+          "variantId": "0197a1c0-0000-7000-8000-000000000011",
+          "sku": "VYR-MUG-BLK",
+          "price": {
+            "amountMinor": 1800,
+            "currency": "USD"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderFailed v1 payload",
+  "description": "The order ended without payment being captured.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "customerId",
+    "reason"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "INVENTORY_UNAVAILABLE",
+        "PAYMENT_FAILED",
+        "PAYMENT_EXPIRED"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "customerId": "0197a1c0-0000-7000-8000-000000000002",
+      "reason": "INVENTORY_UNAVAILABLE"
+    }
+  ]
+}

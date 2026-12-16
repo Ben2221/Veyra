@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FulfillmentStarted v1 payload",
+  "description": "Picking began.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "fulfillmentId",
+    "warehouseId",
+    "startedAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "fulfillmentId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "warehouseId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "fulfillmentId": "0197a1c0-0000-7000-8000-000000000006",
+      "warehouseId": "0197a1c0-0000-7000-8000-000000000008",
+      "startedAt": "2026-12-16T10:15:30Z"
+    }
+  ]
+}

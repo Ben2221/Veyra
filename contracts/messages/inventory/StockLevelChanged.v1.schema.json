@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StockLevelChanged v1 payload",
+  "description": "Absolute stock level of one SKU at one warehouse. Consumers keep the highest stockVersion.",
+  "type": "object",
+  "required": [
+    "stockItemId",
+    "sku",
+    "warehouseId",
+    "onHand",
+    "reserved",
+    "available",
+    "stockVersion"
+  ],
+  "properties": {
+    "stockItemId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sku": {
+      "type": "string",
+      "minLength": 1
+    },
+    "warehouseId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "onHand": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reserved": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "available": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stockVersion": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "examples": [
+    {
+      "stockItemId": "0197a1c0-0000-7000-8000-000000000012",
+      "sku": "VYR-MUG-BLK",
+      "warehouseId": "0197a1c0-0000-7000-8000-000000000008",
+      "onHand": 40,
+      "reserved": 2,
+      "available": 38,
+      "stockVersion": 17
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReleaseInventory v1 payload",
+  "description": "Compensation: return held or committed stock. Valid even if no reservation exists yet.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "reason"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "PAYMENT_FAILED",
+        "ORDER_CANCELLED"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "reason": "PAYMENT_FAILED"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderCancelled v1 payload",
+  "description": "Cancellation is certain. A refund may still be in progress.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "customerId",
+    "requestedBy",
+    "refundRequired"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "requestedBy": {
+      "type": "string",
+      "enum": [
+        "CUSTOMER",
+        "ADMIN"
+      ]
+    },
+    "refundRequired": {
+      "type": "boolean"
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "customerId": "0197a1c0-0000-7000-8000-000000000002",
+      "requestedBy": "CUSTOMER",
+      "refundRequired": true
+    }
+  ]
+}

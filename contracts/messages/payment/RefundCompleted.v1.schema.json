@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RefundCompleted v1 payload",
+  "description": "The provider confirmed the refund.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "paymentId",
+    "refundId",
+    "amount",
+    "completedAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "paymentId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "refundId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "amount": {
+      "type": "object",
+      "required": [
+        "amountMinor",
+        "currency"
+      ],
+      "properties": {
+        "amountMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Amount in minor units, e.g. cents"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    },
+    "completedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "paymentId": "0197a1c0-0000-7000-8000-000000000004",
+      "refundId": "0197a1c0-0000-7000-8000-000000000005",
+      "amount": {
+        "amountMinor": 3600,
+        "currency": "USD"
+      },
+      "completedAt": "2026-12-16T10:15:30Z"
+    }
+  ]
+}

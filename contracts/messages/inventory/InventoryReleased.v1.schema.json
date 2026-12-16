@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InventoryReleased v1 payload",
+  "description": "Held or committed stock is available again.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "reservationId",
+    "reason"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reservationId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Null when the release arrived before any reservation"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "PAYMENT_FAILED",
+        "ORDER_CANCELLED",
+        "EXPIRED"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "orderId": "0197a1c0-0000-7000-8000-000000000001",
+      "reservationId": "0197a1c0-0000-7000-8000-000000000003",
+      "reason": "PAYMENT_FAILED"
+    }
+  ]
+}
