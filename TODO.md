@@ -1,0 +1,72 @@
+# TODO
+
+Each phase is verified and reviewed before the next one starts.
+
+## Phase 1: Architecture and foundation
+
+- [x] Architecture, service boundaries and database ownership
+- [x] Message contracts with automated validation
+- [x] Saga, order lifecycle and inventory concurrency design
+- [x] Architecture decision records
+- [x] Docker Compose infrastructure files
+- [x] Infrastructure verification script and CI workflow
+- [ ] **Start the stack and pass `scripts/verify-infra.sh`**
+- [ ] Run the CI workflow successfully
+- [ ] Decide the Spring Boot version (ADR 0011)
+- [ ] Review and approve Phase 1
+
+## Phase 2: Identity and product catalogue
+
+- [ ] Maven parent, `platform-common`, and CI for compilation, tests, images and security scans
+- [ ] Identity: registration, login, refresh rotation, roles, audit log
+- [ ] API Gateway: routing, token checks, rate limits, correlation IDs
+- [ ] Catalog: products, variants, categories, search, Redis cache, seed data
+- [ ] OpenAPI documents, Dockerfiles, Compose entries and Prometheus targets for each service
+- [ ] Integration and security tests
+- [ ] Measure memory use and add Compose profiles if needed
+
+## Phase 3: Cart and inventory
+
+- [ ] Cart with price validation and expiry
+- [ ] Stock, adjustments, transfers and movement ledger
+- [ ] Reservations, warehouse allocation and expiry
+- [ ] Test with 100 concurrent buyers and 10 units; record the results
+
+## Phase 4: Order management
+
+- [ ] Orders, state machine and status history
+- [ ] Idempotent order creation
+- [ ] Transactional outbox, consumer deduplication and dead letter topics
+- [ ] Reservation step of the saga
+- [ ] Catalogue availability from stock events
+
+## Phase 5: Payments and distributed transactions
+
+- [ ] Confirm the payment provider (ADR 0009)
+- [ ] Payment provider interface, simulator and sandbox integration
+- [ ] Signed webhooks with deduplication
+- [ ] Complete saga with compensation, deadlines and reconciliation
+- [ ] Design how an admin refund reaches the saga
+- [ ] Operator recovery tools
+
+## Phase 6: Fulfillment and notifications
+
+- [ ] Warehouses, picking, packing, shipping and tracking
+- [ ] Cancellation race with shipment
+- [ ] Email notifications
+- [ ] Analytics projections (the brief's roadmap does not assign Analytics to a phase)
+
+## Phase 7: Frontend
+
+- [ ] Design system with light and dark themes
+- [ ] Storefront
+- [ ] Admin dashboard
+- [ ] Component and end-to-end tests
+
+## Phase 8: Production engineering
+
+- [ ] Order trace across at least three services
+- [ ] Grafana dashboards and alerts, including consumer lag for stopped consumers
+- [ ] Load and security tests
+- [ ] Nginx, TLS, Kafka authentication, separate migration roles
+- [ ] Cloud deployment guide and backup restore exercise
