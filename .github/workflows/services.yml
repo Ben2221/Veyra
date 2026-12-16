@@ -34,18 +34,25 @@ jobs:
         if: always()
         run: python3 scripts/summarise_tests.py
 
+  # One job, so that all images share the build stage and its downloads.
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        service: [api-gateway, identity-service, catalog-service]
+    env:
+      SERVICES: api-gateway identity-service catalog-service
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Build image
-        run: docker build -f services/${{ matrix.service }}/Dockerfile -t veyra/${{ matrix.service }}:ci services
+      - name: Build images
+        run: |
+          for service in $SERVICES; do
+            docker build -f "services/$service/Dockerfile" -t "veyra/$service:ci" services
+          done
       - name: Scan for known vulnerabilities that have a fix
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/grype:v0.122.1 \
-            docker:veyra/${{ matrix.service }}:ci --only-fixed --fail-on high
+          failed=0
+          for service in $SERVICES; do
+            echo "== $service"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/grype:v0.122.1 \
+              "docker:veyra/$service:ci" --only-fixed --fail-on high || failed=1
+          done
+          exit $failed

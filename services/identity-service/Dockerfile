@@ -1,10 +1,13 @@
 # syntax=docker/dockerfile:1
 # Build context: the services directory.
+# The build stage is identical in every service's Dockerfile, so Docker runs it once for
+# all images. Separate builds each download every dependency, and Maven Central then
+# refuses requests.
 FROM maven:3.9.16-eclipse-temurin-25 AS build
 WORKDIR /build
 COPY . .
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -ntp -pl identity-service -am package -DskipTests
+    mvn -B -ntp package -DskipTests
 
 FROM eclipse-temurin:25.0.5.1_2-jre-alpine
 RUN apk upgrade --no-cache && adduser -S -H -u 10001 veyra
