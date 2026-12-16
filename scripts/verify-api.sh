@@ -16,7 +16,7 @@ failures=0
 request() {
   local label="$1" expected="$2" text="$3" status; shift 3
   status="$(curl -sS -m 15 -o "$body_file" -w '%{http_code}' "$@")"
-  if [[ "$status" == "$expected" ]] && grep -qF -- "$text" "$body_file"; then
+  if [[ "$status" == "$expected" ]] && { [[ -z "$text" ]] || grep -qF -- "$text" "$body_file"; }; then
     printf '  ok    %s\n' "$label"
   else
     printf '  FAIL  %s: expected %s, got %s: %s\n' "$label" "$expected" "$status" "$(head -c 300 "$body_file")"

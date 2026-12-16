@@ -24,7 +24,7 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String correlationId = validOrNew(request.getHeader(HEADER));
         response.setHeader(HEADER, correlationId);
-        try (MDC.MDCCloseable ignored = MDC.putCloseable(MDC_KEY, correlationId)) {
+        try (MDC.MDCCloseable _ = MDC.putCloseable(MDC_KEY, correlationId)) {
             chain.doFilter(request, response);
         }
     }

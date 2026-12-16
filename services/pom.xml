@@ -33,6 +33,8 @@
     <!-- 3.1.x is the springdoc line built for Boot 4.1. -->
     <springdoc.version>3.1.1</springdoc.version>
     <bouncycastle.version>1.87</bouncycastle.version>
+    <!-- Boot 4.1.3 manages 11.0.27, which has critical vulnerabilities. Remove this line once Boot manages 11.0.29 or newer. -->
+    <tomcat.version>11.0.29</tomcat.version>
     <rest-assured.version>6.0.1</rest-assured.version>
   </properties>
 

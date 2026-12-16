@@ -9,6 +9,10 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5433/veyra_identity
     username: veyra_identity
+    hikari:
+      data-source-properties:
+        # Otherwise the driver writes rejected values, such as email addresses, into the logs.
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:

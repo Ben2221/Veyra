@@ -9,6 +9,10 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5433/veyra_catalog
     username: veyra_catalog
+    hikari:
+      data-source-properties:
+        # Otherwise the driver writes rejected values, such as email addresses, into the logs.
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:
@@ -20,6 +24,8 @@ spring:
       # Short: a slow cache must not be slower than the database.
       timeout: 300ms
       connect-timeout: 300ms
+      repositories:
+        enabled: false
   security:
     oauth2:
       resourceserver:
