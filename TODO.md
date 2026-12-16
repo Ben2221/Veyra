@@ -12,7 +12,7 @@ Each phase is verified and reviewed before the next one starts.
 - [x] Infrastructure verification script and CI workflow
 - [ ] **Start the stack and pass `scripts/verify-infra.sh`**
 - [ ] Run the CI workflow successfully
-- [ ] Decide the Spring Boot version (ADR 0011)
+- [x] Decide the Spring Boot version: 4.1 with Java 25 (ADR 0011)
 - [ ] Review and approve Phase 1
 
 ## Phase 2: Identity and product catalogue

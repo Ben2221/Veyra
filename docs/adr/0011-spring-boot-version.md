@@ -1,6 +1,6 @@
 # ADR 0011: Spring Boot version
 
-- **Status:** Open: decision needed before Phase 2
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context
@@ -18,12 +18,14 @@ Source: endoflife.date, read on 2026-12-16.
 | Examples and tutorials | Very many | Fewer |
 | Later effort | Migration of ten services | None soon |
 
-## Recommendation
+## Decision
 
-Use **Spring Boot 4.1 with Java 25**. Veyra aims to be production-grade and to follow OWASP guidance, which advises against unsupported components. Moving ten services later costs far more than starting on a supported line. Version 4.1 is preferred over 4.2 because 4.2.0 is the first release of its line. Java 25 is a long-term support release and satisfies "Java 21 or newer LTS".
+Use **Spring Boot 4.1 with Java 25**. This departs from the brief, and the project owner approved it on 2026-12-16. Veyra aims to be production-grade and to follow OWASP guidance, which advises against unsupported components. Moving ten services later costs far more than starting on a supported line. Version 4.1 is preferred over 4.2 because 4.2.0 is the first release of its line. Java 25 is a long-term support release and satisfies "Java 21 or newer LTS".
 
 Nothing in Phase 1 depends on this choice.
 
-## Decision
+## Consequences
 
-Pending approval by the project owner.
+- Other libraries must be chosen in versions that support Spring Boot 4.
+- Many published examples target 3.x and cannot be copied unchanged.
+- Support for 4.1 ends on 2027-07-31, so a move to a later 4.x release must be planned before then.

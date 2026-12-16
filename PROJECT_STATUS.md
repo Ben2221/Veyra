@@ -47,15 +47,20 @@ Either of these is enough:
 
 Docker becomes unavoidable in Phase 2, because the integration tests use Testcontainers. Java and Maven are not installed yet either.
 
-## Decisions needed
+## Decisions
 
-1. **Spring Boot 3.x or 4.x.** Free support for 3.x ended on 2026-06-30. See [ADR 0011](docs/adr/0011-spring-boot-version.md). Needed before Phase 2.
-2. **Departures from the brief:**
-   - The warehouse is chosen by Inventory, not Fulfillment ([ADR 0005](docs/adr/0005-allocate-warehouse-at-reservation.md)).
-   - The saga has an additional stock commit step after payment ([saga](docs/saga-pattern.md#the-added-commit-step)).
-   - Tempo is added to store traces ([ADR 0010](docs/adr/0010-trace-storage.md)).
-   - 16 messages and several endpoints are added; they are marked † in the [event](docs/event-catalog.md) and [API](docs/api-design.md) documents.
-3. **Stripe or Razorpay.** Stripe is proposed ([ADR 0009](docs/adr/0009-payment-provider.md)). Needed before Phase 5.
+Made by the project owner on 2026-12-16:
+
+- Spring Boot 4.1 with Java 25 instead of 3.x ([ADR 0011](docs/adr/0011-spring-boot-version.md)).
+- The warehouse is chosen by Inventory, not Fulfillment ([ADR 0005](docs/adr/0005-allocate-warehouse-at-reservation.md)).
+- The saga has an additional stock commit step after payment ([saga](docs/saga-pattern.md#the-added-commit-step)).
+- Tempo is added to store traces ([ADR 0010](docs/adr/0010-trace-storage.md)).
+- The added messages and endpoints, marked † in the [event](docs/event-catalog.md) and [API](docs/api-design.md) documents, are accepted.
+- The stack is verified by the GitHub Actions workflow, not on the development machine.
+
+Still open:
+
+- **Stripe or Razorpay.** Stripe is proposed ([ADR 0009](docs/adr/0009-payment-provider.md)). Needed before Phase 5.
 
 ## Assumptions
 

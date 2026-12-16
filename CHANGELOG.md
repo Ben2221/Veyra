@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Architecture, database, API, event, saga, inventory, security, deployment and testing documentation.
-- Eleven architecture decision records. Ten are proposed, and one (the Spring Boot version) is open.
+- Eleven architecture decision records. Warehouse allocation, trace storage and the Spring Boot version are accepted; the others are proposed.
 - JSON Schema contracts for 32 Kafka messages, with a validation script.
 - Docker Compose infrastructure: PostgreSQL, Redis (cache and cart), Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit. It has not been started yet.
 - Separate development and production Compose overlays.

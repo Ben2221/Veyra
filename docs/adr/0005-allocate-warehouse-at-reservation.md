@@ -1,6 +1,6 @@
 # ADR 0005: Allocate the warehouse at reservation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context

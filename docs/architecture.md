@@ -128,13 +128,13 @@ Infrastructure versions are pinned in the Compose files. They were confirmed aga
 | Tempo | 2.10.11 | Trace storage. Nothing here needs version 3 |
 | Mailpit | 1.34.1 | Development only |
 
-Application versions are decided before Phase 2. **There is an open decision on Spring Boot 3.x versus 4.x**; see [ADR 0011](adr/0011-spring-boot-version.md).
+Application services use Spring Boot 4.1 and Java 25; see [ADR 0011](adr/0011-spring-boot-version.md). Exact library versions are pinned in Phase 2.
 
 ## Risks
 
 | Risk | Consequence | Mitigation |
 |---|---|---|
-| Spring Boot 3.x has had no free security updates since 2026-06-30 | Known vulnerabilities stay open | Decide [ADR 0011](adr/0011-spring-boot-version.md) before Phase 2 |
+| Free support for Spring Boot 4.1 ends on 2027-07-31 | Known vulnerabilities would stay open | Plan the move to a later 4.x release before then ([ADR 0011](adr/0011-spring-boot-version.md)) |
 | Ten JVMs plus Kafka on one laptop | The full stack may exceed the memory WSL 2 gets by default, which is half of the machine | Memory limits on every container; Compose profiles to run subsets; measure in Phase 2 |
 | A popular SKU is one database row | Reservations for it are serialised | Accepted. [inventory-concurrency.md](inventory-concurrency.md#throughput-limit) describes the next step |
 | A stuck saga | Stock or money stays held | Deadlines on every waiting step, a metric on overdue sagas, and an operator action |
