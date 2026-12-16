@@ -1,0 +1,14 @@
+# name                                partitions  retention.ms
+# Keys and ownership are documented in docs/event-catalog.md.
+# 604800000 ms = 7 days. Consumer deduplication records must outlive this.
+# Dead letter topics are added together with the consumer group that uses them.
+veyra.catalog.events                  6           604800000
+veyra.inventory.commands              6           604800000
+veyra.inventory.events                6           604800000
+veyra.inventory.stock.events          6           604800000
+veyra.order.events                    6           604800000
+veyra.payment.commands                6           604800000
+veyra.payment.events                  6           604800000
+veyra.fulfillment.commands            6           604800000
+veyra.fulfillment.events              6           604800000
+veyra.fulfillment.warehouse.events    1           604800000

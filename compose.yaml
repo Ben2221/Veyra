@@ -1,0 +1,216 @@
+# Veyra base topology, shared by every environment.
+#
+#   Development: docker compose up -d
+#                (compose.override.yaml is merged automatically)
+#   Production:  docker compose -f compose.yaml -f compose.prod.yaml up -d
+#
+# This file publishes no host ports. Application services are added here in the
+# phase that implements them; see TODO.md.
+
+name: veyra
+
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run scripts/init-env.sh}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?run scripts/init-env.sh}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?run scripts/init-env.sh}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?run scripts/init-env.sh}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?run scripts/init-env.sh}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?run scripts/init-env.sh}
+      FULFILLMENT_DB_PASSWORD: ${FULFILLMENT_DB_PASSWORD:?run scripts/init-env.sh}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?run scripts/init-env.sh}
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?run scripts/init-env.sh}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP on purpose: during first-boot initialisation the server listens only
+      # on its Unix socket, so a socket check would report healthy too early.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+    networks: [data]
+    mem_limit: 768m
+
+  # Evictable data: catalogue cache and gateway rate-limit counters.
+  redis-cache:
+    image: redis:8.10.5-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_CACHE_PASSWORD:?run scripts/init-env.sh}
+      - --maxmemory
+      - "128mb"
+      - --maxmemory-policy
+      - "allkeys-lru"
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+    environment:
+      REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?run scripts/init-env.sh}
+    healthcheck: &redis-healthcheck
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [data]
+    mem_limit: 192m
+
+  # Customer state: active carts. Must never be evicted under memory pressure.
+  redis-cart:
+    image: redis:8.10.5-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_CART_PASSWORD:?run scripts/init-env.sh}
+      - --maxmemory
+      - "128mb"
+      - --maxmemory-policy
+      - "noeviction"
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - "everysec"
+    environment:
+      REDIS_PASSWORD: ${REDIS_CART_PASSWORD:?run scripts/init-env.sh}
+    volumes:
+      - redis-cart-data:/data
+    healthcheck: *redis-healthcheck
+    networks: [data]
+    mem_limit: 256m
+
+  # Single-node KRaft broker. Replication factor 1 means no broker fault
+  # tolerance; docs/deployment.md describes the production target.
+  kafka:
+    image: apache/kafka:4.3.2
+    restart: unless-stopped
+    environment:
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Topics are declared in infra/kafka/topics.txt. A typo must fail loudly
+      # rather than create a topic with default settings.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          KAFKA_HEAP_OPTS=-Xmx128m
+          /opt/kafka/bin/kafka-broker-api-versions.sh
+          --bootstrap-server localhost:9092 > /dev/null 2>&1
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks: [data]
+    mem_limit: 1g
+
+  # One-shot job that creates the declared topics, then exits 0.
+  kafka-init:
+    image: apache/kafka:4.3.2
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["bash", "/opt/veyra/create-topics.sh"]
+    environment:
+      KAFKA_HEAP_OPTS: -Xmx128m
+      BOOTSTRAP_SERVER: kafka:9092
+      REPLICATION_FACTOR: 1
+    volumes:
+      - ./infra/kafka:/opt/veyra:ro
+    networks: [data]
+    mem_limit: 384m
+
+  # The Tempo image contains no shell, so a container healthcheck is impossible.
+  # Readiness is served at :3200/ready and Prometheus scrapes it.
+  tempo:
+    image: grafana/tempo:2.10.11
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./infra/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    networks: [observability]
+    mem_limit: 512m
+
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./infra/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [observability]
+    mem_limit: 512m
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      tempo:
+        condition: service_started
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run scripts/init-env.sh}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_METRICS_ENABLED: "true"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+      start_period: 20s
+    networks: [observability]
+    mem_limit: 512m
+
+# Application services join both networks. The observability tools never need
+# a route to the data stores.
+networks:
+  data:
+  observability:
+
+volumes:
+  postgres-data:
+  redis-cart-data:
+  kafka-data:
+  tempo-data:
+  prometheus-data:
+  grafana-data:
