@@ -2,6 +2,14 @@
 # Publishes ports on loopback only and adds developer tools.
 
 services:
+  api-gateway:
+    ports: ["127.0.0.1:${GATEWAY_HOST_PORT:-8080}:8080"]
+
+  catalog-service:
+    environment:
+      # Adds sample products.
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
+
   postgres:
     ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"]
 

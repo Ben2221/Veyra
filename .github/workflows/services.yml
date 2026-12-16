@@ -1,0 +1,51 @@
+name: Services
+
+on:
+  push:
+    branches: [main, "phase-*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: services/**/pom.xml
+      - name: Compile and run unit tests
+        working-directory: services
+        run: mvn -B -ntp install -DskipITs
+      - name: Run integration tests
+        working-directory: services
+        run: mvn -B -ntp verify -fae
+      - name: Summarise test results
+        if: always()
+        run: python3 scripts/summarise_tests.py
+
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api-gateway, identity-service, catalog-service]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build image
+        run: docker build -f services/${{ matrix.service }}/Dockerfile -t veyra/${{ matrix.service }}:ci services
+      - name: Scan for known vulnerabilities that have a fix
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/grype:v0.122.1 \
+            docker:veyra/${{ matrix.service }}:ci --only-fixed --fail-on high
