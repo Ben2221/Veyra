@@ -2,7 +2,7 @@
 # Verifies the running development stack by behaviour, not just by container
 # status. Usage: docker compose up -d && scripts/verify-infra.sh
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 2
 
 [[ -f .env ]] || { echo "Missing .env; run scripts/init-env.sh first." >&2; exit 2; }
 command -v docker > /dev/null || { echo "docker is not on PATH." >&2; exit 2; }

@@ -46,7 +46,7 @@ jobs:
       - name: Verify the stack
         run: scripts/verify-infra.sh
       - name: Show container state on failure
-        if: failure()
+        if: failure() && hashFiles('.env') != ''
         run: |
           docker compose ps -a
           docker compose logs --tail 100
