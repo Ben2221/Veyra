@@ -2,9 +2,9 @@
 
 **Updated:** 2026-12-16
 **Phase:** 1 of 8, architecture and foundation
-**State:** files complete; **not finished**, because the containers have never been started
+**State:** complete and verified in CI, awaiting the project owner's approval
 
-Phase 2 does not start until the stack has been verified and Phase 1 is approved.
+Phase 2 does not start until Phase 1 is approved.
 
 ## Phase 1 deliverables
 
@@ -13,39 +13,30 @@ Phase 2 does not start until the stack has been verified and Phase 1 is approved
 | Architecture, service boundaries, data ownership | Written, awaiting review |
 | Event contracts: 32 messages, 10 topics | Written and validated |
 | Saga, order lifecycle, inventory concurrency design | Written, awaiting review |
-| Docker Compose infrastructure | Written, **never run** |
-| Infrastructure verification script | Written, tested only against fake commands |
-| CI workflow for the foundation | Written, **never run** |
+| Docker Compose infrastructure | Started and verified in CI |
+| Infrastructure verification script | 42 of 42 checks passed |
+| CI workflow for the foundation | Passing |
 
 ## What was verified
 
-Checked on 2026-12-16 without Docker:
+[GitHub Actions run 49723590203](https://github.com/Ben2221/Veyra/actions/runs/49723590203) on 2026-12-16 started the development stack on a clean Linux machine:
 
-- All 32 message schemas and examples are valid, and agree with the topic list and the event catalogue.
-- The three Compose files are valid against the official Compose schema. All variables, volumes, networks, mounts and dependencies resolve.
-- All eight image tags exist in their registries, and their users, entrypoints and volumes match the configuration.
-- All shell scripts parse. `init-env.sh` creates 12 different secrets and does not overwrite an existing `.env`.
-- The remaining scripts behave correctly against fake `docker`, `curl`, `psql` and Kafka commands, including reporting a simulated isolation failure.
-- Documentation links and anchors resolve.
+- All containers became healthy, and the topic creation job completed.
+- Each of the 8 database roles opens its own database and is refused by another service's database.
+- The cache Redis evicts and the cart Redis does not.
+- All 10 Kafka topics exist with the declared partitions, and a message was sent and received.
+- Prometheus scrapes all 3 targets. Grafana reaches Prometheus and Tempo.
+- All 32 message contracts are valid, the shell scripts pass linting, and both Compose configurations and the Prometheus configuration are valid.
 
 ## What was not verified
 
-Docker is not installed on the development machine, and the project owner chose not to install it during Phase 1. These points are therefore unproven:
+- The stack on the development machine, which has no Docker. Memory use has not been measured.
+- The production overlay has been validated but not started.
+- Data surviving a restart.
+- A trace stored in Tempo. No service produces traces yet.
+- That the Mermaid diagrams render.
 
-- That any container starts or becomes healthy.
-- That the database roles, Redis policies, Kafka topics and Grafana data sources work in practice.
-- Actual memory use.
-- The GitHub Actions workflow.
-- That the Mermaid diagrams render. They have only been read through.
-
-### How to close the gap
-
-Either of these is enough:
-
-1. Push the repository to GitHub. `foundation.yml` starts the stack on a GitHub runner and verifies it. No local installation is needed.
-2. Run the [quick start](README.md#quick-start) on a machine with Docker.
-
-Docker becomes unavoidable in Phase 2, because the integration tests use Testcontainers. Java and Maven are not installed yet either.
+Phase 2 needs Java, Maven and a Docker engine wherever the integration tests run, because they use Testcontainers. None of them is installed on the development machine.
 
 ## Decisions
 

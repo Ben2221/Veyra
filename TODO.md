@@ -10,8 +10,8 @@ Each phase is verified and reviewed before the next one starts.
 - [x] Architecture decision records
 - [x] Docker Compose infrastructure files
 - [x] Infrastructure verification script and CI workflow
-- [ ] **Start the stack and pass `scripts/verify-infra.sh`**
-- [ ] Run the CI workflow successfully
+- [x] Start the stack and pass `scripts/verify-infra.sh` (in CI)
+- [x] Run the CI workflow successfully
 - [x] Decide the Spring Boot version: 4.1 with Java 25 (ADR 0011)
 - [ ] Review and approve Phase 1
 

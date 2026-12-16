@@ -54,7 +54,7 @@ Role changes, price changes, stock adjustments, refunds, warehouse changes and o
 - Redis requires a password.
 - Development ports are bound to `127.0.0.1`. The production overlay publishes none.
 
-These are configured, but have not yet been confirmed on a running stack. See [PROJECT_STATUS.md](../PROJECT_STATUS.md).
+CI confirms the database isolation on a running stack.
 
 ## Not yet protected
 
