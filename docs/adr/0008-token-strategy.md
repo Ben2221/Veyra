@@ -1,6 +1,6 @@
 # ADR 0008: Signed access tokens with rotating refresh tokens
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context

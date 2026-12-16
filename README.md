@@ -6,7 +6,7 @@ Veyra is a distributed commerce and order management platform. It coordinates pr
 
 Its focus is the hard part of commerce: an order involves stock, money and goods held by different systems that cannot share a transaction. Veyra is designed so that stock is never oversold, a retry never charges twice, and an interrupted order always reaches a known state.
 
-> **Status: Phase 1 of 8, architecture and foundation.** The repository contains the design, the message contracts and the local infrastructure. No application service exists yet. [PROJECT_STATUS.md](PROJECT_STATUS.md) lists what has and has not been verified.
+> **Status: Phase 2 of 8, identity and product catalogue.** Customers can register, sign in and browse products through the API. Carts, orders and payments exist only as design. [PROJECT_STATUS.md](PROJECT_STATUS.md) lists what has and has not been verified.
 
 ## Architecture
 
@@ -33,11 +33,14 @@ Requires Docker with Compose v2, and Bash (on Windows: WSL 2 or Git Bash).
 
 ```bash
 scripts/init-env.sh        # creates .env with random secrets
-docker compose up -d
+docker compose up -d --build
 scripts/verify-infra.sh    # tests database isolation, topics, Redis and telemetry
+scripts/verify-api.sh      # tests the API through the gateway
+
+curl 'http://localhost:8080/api/v1/products/search?q=mug'
 ```
 
-This starts PostgreSQL, two Redis instances, Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit. Addresses and troubleshooting are in [deployment.md](docs/deployment.md#development).
+This starts the API Gateway, Identity, Catalog, PostgreSQL, two Redis instances, Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit. Addresses and troubleshooting are in [deployment.md](docs/deployment.md#development).
 
 ## Repository
 
@@ -49,7 +52,7 @@ contracts/messages/       JSON Schema for every Kafka message
 docs/                     Architecture and decision records
 infra/                    PostgreSQL, Kafka, Prometheus, Grafana and Tempo configuration
 scripts/                  Setup and verification
-services/                 Backend services, from Phase 2 (planned layout inside)
+services/                 Backend services
 frontend/                 Storefront and admin dashboard, from Phase 7
 ```
 

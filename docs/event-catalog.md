@@ -2,6 +2,8 @@
 
 Every Kafka message in Veyra. The schemas in [contracts/messages](../contracts/messages) define the payloads, and [registry.json](../contracts/messages/registry.json) is the machine-readable form of this page. `python scripts/validate_contracts.py` checks that they agree.
 
+**Status:** contracts only. No service publishes or consumes messages yet. Publishing starts with the outbox in Phase 4, including the events of the existing Catalog service.
+
 ## Envelope
 
 ```json

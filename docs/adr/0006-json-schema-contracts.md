@@ -1,6 +1,6 @@
 # ADR 0006: JSON Schema contracts in the repository
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context

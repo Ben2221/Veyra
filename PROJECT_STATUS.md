@@ -1,42 +1,35 @@
 # Project status
 
 **Updated:** 2026-12-16
-**Phase:** 1 of 8, architecture and foundation
+**Phase:** 2 of 8, identity and product catalogue
 **State:** complete and verified in CI, awaiting the project owner's approval
 
-Phase 2 does not start until Phase 1 is approved.
+Phase 1 was approved on 2026-12-16. Phase 3 does not start until Phase 2 is approved.
 
-## Phase 1 deliverables
+## What works
 
-| Deliverable | State |
-|---|---|
-| Architecture, service boundaries, data ownership | Written, awaiting review |
-| Event contracts: 32 messages, 10 topics | Written and validated |
-| Saga, order lifecycle, inventory concurrency design | Written, awaiting review |
-| Docker Compose infrastructure | Started and verified in CI |
-| Infrastructure verification script | 42 of 42 checks passed |
-| CI workflow for the foundation | Passing |
+Through the gateway, a customer can register, sign in, stay signed in, change their name and password, and browse, filter and search products. An administrator can manage products, categories and roles, and look up customers.
 
 ## What was verified
 
-[GitHub Actions run 49723590203](https://github.com/Ben2221/Veyra/actions/runs/49723590203) on 2026-12-16 started the development stack on a clean Linux machine:
+GitHub Actions, on the `phase-2` branch. Nothing was compiled or run on the development machine, which has no Java, Maven or Docker.
 
-- All containers became healthy, and the topic creation job completed.
-- Each of the 8 database roles opens its own database and is refused by another service's database.
-- The cache Redis evicts and the cart Redis does not.
-- All 10 Kafka topics exist with the declared partitions, and a message was sent and received.
-- Prometheus scrapes all 3 targets. Grafana reaches Prometheus and Tempo.
-- All 32 message contracts are valid, the shell scripts pass linting, and both Compose configurations and the Prometheus configuration are valid.
+| Check | Result |
+|---|---|
+| Unit and integration tests, against real PostgreSQL and Redis | 53 run, 0 failed, 0 skipped |
+| Infrastructure checks on the running stack | All passed |
+| API checks through the gateway on the running stack | All passed, including one trace across the gateway and Catalog |
+| Image scans | No high or critical vulnerability that has a fix |
+| Memory | 2.1 GB for the whole stack shortly after starting |
 
-## What was not verified
+## Known gaps
 
-- The stack on the development machine, which has no Docker. Memory use has not been measured.
-- The production overlay has been validated but not started.
-- Data surviving a restart.
-- A trace stored in Tempo. No service produces traces yet.
-- That the Mermaid diagrams render.
-
-Phase 2 needs Java, Maven and a Docker engine wherever the integration tests run, because they use Testcontainers. None of them is installed on the development machine.
+- **No events yet.** Catalog does not publish `ProductCreated` or `ProductUpdated`. A reliable publisher needs the outbox, which the roadmap places in Phase 4.
+- **No stock information** in the catalogue until Inventory exists.
+- **Seed products have no images.** The API supports image links; the files come with the frontend.
+- Test coverage and performance have not been measured.
+- The production overlay has been validated but not started, and surviving a restart has not been tested.
+- Rendering of the Mermaid diagrams has not been checked.
 
 ## Decisions
 
@@ -55,6 +48,8 @@ Still open:
 
 ## Assumptions
 
+- The currency of a product is fixed when it is created.
+- Registration does not verify the email address. Notification, which could send the message, arrives in Phase 6.
 - Each order uses one currency. Seed data uses USD.
 - Each order ships from one warehouse.
 - A product has one or more variants, and each variant has its own SKU and price.

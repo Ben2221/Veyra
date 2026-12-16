@@ -1,6 +1,6 @@
 # ADR 0003: Polling transactional outbox
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR 0001: Microservices with one database each
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context
