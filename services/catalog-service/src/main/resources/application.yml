@@ -1,0 +1,37 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: catalog-service
+  config:
+    import: classpath:veyra-defaults.yml
+  datasource:
+    url: jdbc:postgresql://localhost:5433/veyra_catalog
+    username: veyra_catalog
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      # Short: a slow cache must not be slower than the database.
+      timeout: 300ms
+      connect-timeout: 300ms
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/.well-known/jwks.json
+
+veyra:
+  catalog:
+    product-cache-lifetime: 5m
+
+# Redis is optional here, so its failure must not take the service out of rotation.
+management:
+  health:
+    redis:
+      enabled: false
