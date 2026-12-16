@@ -27,8 +27,9 @@
       <artifactId>rest-assured</artifactId>
     </dependency>
     <dependency>
-      <groupId>com.nimbusds</groupId>
-      <artifactId>nimbus-jose-jwt</artifactId>
+      <!-- Brings Nimbus in the version that Spring Security uses. -->
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-oauth2-jose</artifactId>
     </dependency>
   </dependencies>
 </project>
