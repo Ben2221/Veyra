@@ -1,0 +1,52 @@
+name: Foundation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install jsonschema==4.23.0
+      - run: python scripts/validate_contracts.py
+
+  infrastructure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Lint shell scripts
+        run: shellcheck --severity=warning scripts/*.sh infra/kafka/*.sh infra/postgres/init/*.sh
+      - name: Generate environment
+        run: scripts/init-env.sh
+      - name: Validate development and production configurations
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.prod.yaml config --quiet
+      - name: Validate Prometheus configuration
+        run: |
+          docker compose run --rm --no-deps --entrypoint promtool prometheus \
+            check config /etc/prometheus/prometheus.yml
+      - name: Start the stack
+        run: docker compose up -d
+      - name: Verify the stack
+        run: scripts/verify-infra.sh
+      - name: Show container state on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail 100
