@@ -1,0 +1,74 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      # Short, because every request waits for the rate limiter.
+      timeout: 500ms
+      connect-timeout: 500ms
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${veyra.services.identity}/.well-known/jwks.json
+          issuer-uri: https://veyra.example
+          audiences: veyra-api
+          jws-algorithms: ES256
+          authorities-claim-name: roles
+          authority-prefix: ROLE_
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 10s
+          routes:
+            - id: identity
+              uri: ${veyra.services.identity}
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/account/**,/api/v1/admin/customers/**,/api/v1/admin/users/**
+            - id: catalog
+              uri: ${veyra.services.catalog}
+              predicates:
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/admin/products/**,/api/v1/admin/categories/**
+
+veyra:
+  services:
+    identity: http://localhost:8081
+    catalog: http://localhost:8082
+  gateway:
+    allowed-origins: http://localhost:5173
+    # 50 requests per second, with bursts of 100.
+    general: { per-second: 50, burst: 100, cost: 1 }
+    # Ten attempts at once, then one every 6 seconds.
+    credentials: { per-second: 1, burst: 60, cost: 6 }
+
+management:
+  server:
+    port: 9000
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  tracing:
+    sampling:
+      probability: 1.0
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
