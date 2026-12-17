@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Only {@link #transitionTo} changes an order; everything else is fixed when it is placed. */
+/** Only the status and the shipment change; everything else is fixed when the order is placed. */
 // "Order" is a reserved word in queries, so the entity has another name there.
 @Entity(name = "CustomerOrder")
 @Table(name = "orders")
@@ -45,6 +45,8 @@ public class Order {
     private long totalMinor;
     @Column(updatable = false)
     private String currency;
+    private String carrier;
+    private String trackingNumber;
     @Column(updatable = false)
     private Instant createdAt;
     private Instant updatedAt;
@@ -98,6 +100,11 @@ public class Order {
         enter(next, reason, causedBy);
     }
 
+    public void shippedWith(String newCarrier, String newTrackingNumber) {
+        this.carrier = newCarrier;
+        this.trackingNumber = newTrackingNumber;
+    }
+
     private void enter(OrderStatus next, String reason, UUID causedBy) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         // Two changes in one transaction can be faster than the clock, but the history is sorted by time.
@@ -139,6 +146,15 @@ public class Order {
 
     public Money getTotal() {
         return new Money(totalMinor, currency);
+    }
+
+    /** @return null until the order has shipped, like {@link #getTrackingNumber} */
+    public String getCarrier() {
+        return carrier;
+    }
+
+    public String getTrackingNumber() {
+        return trackingNumber;
     }
 
     public Instant getCreatedAt() {

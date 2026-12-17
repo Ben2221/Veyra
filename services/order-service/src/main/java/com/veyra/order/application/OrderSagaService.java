@@ -5,6 +5,7 @@ import com.veyra.order.domain.OrderSaga;
 import com.veyra.order.domain.OrderSaga.RefundReason;
 import com.veyra.order.domain.OrderSaga.Step;
 import com.veyra.order.domain.OrderStatus;
+import com.veyra.order.infrastructure.FulfillmentCommands;
 import com.veyra.order.infrastructure.InventoryCommands;
 import com.veyra.order.infrastructure.OrderEvents;
 import com.veyra.order.infrastructure.OrderQueries;
@@ -36,8 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
  * order therefore act one after another, and each sees the result of the one before. Replies can
  * be late, repeated or overtaken by a cancellation, so each method decides by the current status
  * and step.
- *
- * <p>Fulfillment does not exist yet, so the process ends when an order is confirmed.
  */
 @Service
 public class OrderSagaService {
@@ -51,13 +50,15 @@ public class OrderSagaService {
     private final OrderQueries queries;
     private final InventoryCommands inventory;
     private final PaymentCommands payments;
+    private final FulfillmentCommands fulfillment;
     private final OrderEvents events;
     private final AuditLog audit;
     private final Duration replyTimeout;
     private final Duration paymentWindow;
 
     OrderSagaService(OrderRepository orders, OrderSagaRepository sagas, OrderQueries queries,
-            InventoryCommands inventory, PaymentCommands payments, OrderEvents events, AuditLog audit,
+            InventoryCommands inventory, PaymentCommands payments, FulfillmentCommands fulfillment,
+            OrderEvents events, AuditLog audit,
             @Value("${veyra.order.reply-timeout}") Duration replyTimeout,
             @Value("${veyra.order.payment-window}") Duration paymentWindow) {
         this.orders = orders;
@@ -65,6 +66,7 @@ public class OrderSagaService {
         this.queries = queries;
         this.inventory = inventory;
         this.payments = payments;
+        this.fulfillment = fulfillment;
         this.events = events;
         this.audit = audit;
         this.replyTimeout = replyTimeout;
@@ -122,7 +124,7 @@ public class OrderSagaService {
             saga.holdsReservation(reservationId, warehouseId);
             order.transitionTo(OrderStatus.CONFIRMED, "STOCK_COMMITTED", eventId);
             events.confirmed(order);
-            saga.finish();
+            begin(Step.FULFILLING, order, saga);
         }
     }
 
@@ -229,6 +231,77 @@ public class OrderSagaService {
         }
     }
 
+    // --- Progress and replies of Fulfillment
+
+    @Transactional
+    public void fulfillmentStarted(UUID orderId, UUID eventId) {
+        Order order = lock(orderId);
+        // Otherwise a repeated event, or the customer has cancelled and Fulfillment decides.
+        if (order.getStatus() == OrderStatus.CONFIRMED) {
+            order.transitionTo(OrderStatus.PROCESSING, "PICKING_STARTED", eventId);
+        }
+    }
+
+    @Transactional
+    public void shipmentCreated(UUID orderId, String carrier, String trackingNumber, UUID eventId) {
+        Order order = lock(orderId);
+        OrderSaga saga = saga(orderId);
+        if (order.getCarrier() != null) {
+            return;
+        }
+        if (order.getStatus() != OrderStatus.SHIPPED && order.getStatus() != OrderStatus.DELIVERED) {
+            ship(order, saga, eventId);
+        }
+        order.shippedWith(carrier, trackingNumber);
+    }
+
+    @Transactional
+    public void shipmentDelivered(UUID orderId, UUID eventId) {
+        Order order = lock(orderId);
+        if (order.getStatus() == OrderStatus.SHIPPED) {
+            order.transitionTo(OrderStatus.DELIVERED, "DELIVERY_CONFIRMED", eventId);
+            saga(orderId).finish();
+        } else if (order.getStatus() != OrderStatus.DELIVERED && order.getCarrier() == null) {
+            throw new UnprocessableMessageException(
+                    "Order " + orderId + " was delivered while it was " + order.getStatus());
+        }
+    }
+
+    /** The goods have not left and never will. */
+    @Transactional
+    public void fulfillmentCancelled(UUID orderId, UUID eventId) {
+        Order order = lock(orderId);
+        OrderSaga saga = saga(orderId);
+        if (saga.getStep() == Step.CANCELLING_FULFILLMENT) {
+            refundCancelled(order, saga, eventId);
+        }
+    }
+
+    /** The shipment was announced earlier, unless that message failed. Then the tracking number is still missing. */
+    @Transactional
+    public void fulfillmentCancellationRejected(UUID orderId, UUID eventId) {
+        Order order = lock(orderId);
+        OrderSaga saga = saga(orderId);
+        if (saga.getStep() == Step.CANCELLING_FULFILLMENT) {
+            ship(order, saga, eventId);
+        }
+    }
+
+    /** Also ends a cancellation that came too late: the customer keeps the goods and pays for them. */
+    private void ship(Order order, OrderSaga saga, UUID eventId) {
+        boolean cancelling = saga.getStep() == Step.CANCELLING_FULFILLMENT;
+        if (!cancelling && saga.getStep() != Step.FULFILLING) {
+            throw new UnprocessableMessageException(
+                    "Order " + order.getId() + " was shipped while it was " + order.getStatus());
+        }
+        if (order.getStatus() == OrderStatus.CONFIRMED) {
+            order.transitionTo(OrderStatus.PROCESSING, "PICKING_STARTED", eventId);
+        }
+        order.transitionTo(OrderStatus.SHIPPED, cancelling ? "SHIPPED_BEFORE_CANCELLATION" : "SHIPMENT_CREATED",
+                eventId);
+        saga.await(Step.FULFILLING, null);
+    }
+
     // --- Customers and operators
 
     /** Repeating the call changes nothing. */
@@ -243,8 +316,8 @@ public class OrderSagaService {
                 order.transitionTo(OrderStatus.CANCELLATION_PENDING, "CANCELLED_BY_CUSTOMER", null);
                 begin(Step.RELEASING, order, saga);
             }
-            case INVENTORY_RESERVED, PAYMENT_PENDING, CONFIRMED -> {
-                boolean paid = order.getStatus() == OrderStatus.CONFIRMED || saga.getStep() == Step.COMMITTING;
+            case INVENTORY_RESERVED, PAYMENT_PENDING -> {
+                boolean paid = saga.getStep() == Step.COMMITTING;
                 order.transitionTo(OrderStatus.CANCELLATION_PENDING, "CANCELLED_BY_CUSTOMER", null);
                 if (paid) {
                     refundCancelled(order, saga, null);
@@ -252,6 +325,11 @@ public class OrderSagaService {
                     // The customer may be paying in another window. The provider decides.
                     begin(Step.CLOSING_PAYMENT, order, saga);
                 }
+            }
+            // The goods may be leaving at this moment. Fulfillment decides.
+            case CONFIRMED, PROCESSING -> {
+                order.transitionTo(OrderStatus.CANCELLATION_PENDING, "CANCELLED_BY_CUSTOMER", null);
+                begin(Step.CANCELLING_FULFILLMENT, order, saga);
             }
             case CANCELLATION_PENDING, CANCELLED, REFUND_PENDING, REFUNDED -> { }
             default -> throw ApiException.conflict("INVALID_ORDER_STATE",
@@ -328,13 +406,15 @@ public class OrderSagaService {
                     saga.callForAttention();
                 }
             }
-            case RESERVING, INITIATING_PAYMENT, COMMITTING, RELEASING -> {
+            case RESERVING, INITIATING_PAYMENT, COMMITTING, CANCELLING_FULFILLMENT, RELEASING -> {
                 if (saga.getAttempts() < MAX_ATTEMPTS) {
                     sendAgain(order, saga);
                 } else {
                     giveUp(order, saga);
                 }
             }
+            // Only an order that was confirmed before fulfillment existed has a deadline here.
+            case FULFILLING -> sendAgain(order, saga);
             case REFUNDING -> giveUp(order, saga);
             case DONE -> throw new IllegalStateException("A finished saga has no deadline");
         }
@@ -358,14 +438,17 @@ public class OrderSagaService {
         send(order, saga);
     }
 
+    /** @return null if the step may take any time */
     private Instant deadline(Step step, int attempt) {
         Duration patience = switch (step) {
             // 2, 4, 8, 16 and then 32 minutes: Payment is itself waiting for the provider.
             case CLOSING_PAYMENT -> replyTimeout.multipliedBy(1L << Math.min(attempt, 5));
             case REFUNDING -> REFUND_TIMEOUT;
+            // Picking and shipping are done by people and can take days.
+            case FULFILLING -> null;
             default -> replyTimeout;
         };
-        return Instant.now().plus(patience);
+        return patience == null ? null : Instant.now().plus(patience);
     }
 
     private void send(Order order, OrderSaga saga) {
@@ -375,6 +458,8 @@ public class OrderSagaService {
             case CLOSING_PAYMENT -> payments.cancel(order, order.getStatus() == OrderStatus.CANCELLATION_PENDING
                     ? CancelReason.ORDER_CANCELLED : CancelReason.EXPIRED);
             case COMMITTING -> inventory.commit(order, saga.getReservationId());
+            case FULFILLING -> fulfillment.request(order, saga.getWarehouseId());
+            case CANCELLING_FULFILLMENT -> fulfillment.cancel(order);
             case RELEASING -> inventory.release(order);
             case REFUNDING -> payments.refund(order, saga.getRefundId(), saga.getRefundReason());
             case AWAITING_PAYMENT, DONE -> throw new IllegalStateException(saga.getStep() + " has no command");

@@ -24,8 +24,12 @@ public class OrderViews {
     public record Change(OrderStatus status, String reason, Instant occurredAt) {
     }
 
+    public record Shipment(String carrier, String trackingNumber) {
+    }
+
+    /** @param shipment null until the order has shipped */
     public record Detail(UUID id, String orderNumber, OrderStatus status, Money total, List<Line> lines,
-            String contactEmail, Address shippingAddress, List<Change> history, Instant createdAt) {
+            String contactEmail, Address shippingAddress, Shipment shipment, List<Change> history, Instant createdAt) {
     }
 
     /**
@@ -69,7 +73,9 @@ public class OrderViews {
         List<Change> history = order.getHistory().stream()
                 .map(change -> new Change(change.getToStatus(), change.getReason(), change.getOccurredAt()))
                 .toList();
+        Shipment shipment = order.getCarrier() == null ? null
+                : new Shipment(order.getCarrier(), order.getTrackingNumber());
         return new Detail(order.getId(), order.getOrderNumber(), order.getStatus(), order.getTotal(), lines,
-                order.getContactEmail(), order.getShippingAddress(), history, order.getCreatedAt());
+                order.getContactEmail(), order.getShippingAddress(), shipment, history, order.getCreatedAt());
     }
 }

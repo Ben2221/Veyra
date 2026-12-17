@@ -49,7 +49,7 @@ class PaymentSagaIT extends OrderTestBase {
         assertThat(order(order).getList("history.status"))
                 .containsExactly("PENDING", "INVENTORY_RESERVED", "PAYMENT_PENDING", "CONFIRMED");
         given().auth().oauth2(admin).when().get("/api/v1/admin/orders/" + order)
-                .then().body("sagaStep", equalTo("DONE")).body("paymentId", equalTo(payment.toString()));
+                .then().body("sagaStep", equalTo("FULFILLING")).body("paymentId", equalTo(payment.toString()));
     }
 
     /** Two topics have no common order, so the payment can succeed before its creation is known. */
@@ -188,7 +188,9 @@ class PaymentSagaIT extends OrderTestBase {
         UUID order = paidOrder();
         replyCommitted(order);
         awaitStatus(order, "CONFIRMED");
-        cancel(order).then().statusCode(202).body("status", equalTo("REFUND_PENDING"));
+        cancel(order).then().statusCode(202).body("status", equalTo("CANCELLATION_PENDING"));
+        replyFulfillmentCancelled(order);
+        awaitStatus(order, "REFUND_PENDING");
 
         UUID refund = awaitMessages(PAYMENT_COMMANDS, order, "InitiatePayment", "RefundPayment").getLast()
                 .getUUID("payload.refundId");
@@ -246,7 +248,7 @@ class PaymentSagaIT extends OrderTestBase {
     }
 
     @Test
-    void anAdministratorRefundsOnlyADeliveredOrder() {
+    void anUndeliveredOrderCannotBeRefundedByAnAdministrator() {
         UUID payment = UUID.randomUUID();
         UUID order = paidOrder(payment);
         replyCommitted(order);
@@ -257,18 +259,6 @@ class PaymentSagaIT extends OrderTestBase {
                 .then().statusCode(409).body("code", equalTo("INVALID_ORDER_STATE"));
         given().auth().oauth2(admin).when().post("/api/v1/payments/" + UUID.randomUUID() + "/refund")
                 .then().statusCode(404);
-
-        // Fulfillment, which delivers orders, does not exist yet.
-        jdbc.sql("update orders set status = 'DELIVERED' where id = :order").param("order", order).update();
-        for (int i = 0; i < 2; i++) {
-            given().auth().oauth2(admin).when().post(path)
-                    .then().statusCode(202).body("order.status", equalTo("REFUND_PENDING"));
-        }
-        JsonPath refund = awaitMessages(PAYMENT_COMMANDS, order, "InitiatePayment", "RefundPayment").getLast();
-        assertThat(refund.getString("payload.reason")).isEqualTo("ADMIN_REQUEST");
-        assertThat(auditedActions(order)).containsExactly("ORDER_REFUNDED");
-        replyRefunded(order, refund.getUUID("payload.refundId"));
-        awaitStatus(order, "REFUNDED");
     }
 
     /** It must not be ignored: somebody paid for nothing. */
@@ -313,55 +303,8 @@ class PaymentSagaIT extends OrderTestBase {
         awaitStatus(order, "REFUNDED");
     }
 
-    private UUID payableOrder() {
-        return payableOrder(UUID.randomUUID());
-    }
-
-    private UUID payableOrder(UUID payment) {
-        UUID order = placeOrder();
-        replyReserved(order);
-        awaitStatus(order, "INVENTORY_RESERVED");
-        replyInitiated(order, payment);
-        awaitStatus(order, "PAYMENT_PENDING");
-        return order;
-    }
-
-    private UUID paidOrder() {
-        return paidOrder(UUID.randomUUID());
-    }
-
-    private UUID paidOrder(UUID payment) {
-        UUID order = payableOrder(payment);
-        replyPaid(order, payment);
-        awaitCommitted(order);
-        return order;
-    }
-
-    /** @return the reservation that the saga wants to commit */
-    private UUID awaitCommitted(UUID order) {
-        return awaitMessages(COMMANDS, order, "ReserveInventory", "CommitReservation").getLast()
-                .getUUID("payload.reservationId");
-    }
-
     private List<String> auditedActions(UUID order) {
         return jdbc.sql("select action from audit_log where actor_id = :admin and target_id = :order")
                 .param("admin", adminId).param("order", order).query(String.class).list();
-    }
-
-    private static UUID replyCommitted(UUID order) {
-        return replyCommitted(order, UUID.randomUUID());
-    }
-
-    private static UUID replyCommitted(UUID order, UUID reservation) {
-        return reply(order, "InventoryCommitted", """
-                {"orderId": "%s", "reservationId": "%s", "warehouseId": "%s"}
-                """.formatted(order, reservation, UUID.randomUUID()));
-    }
-
-    private static UUID replyRefunded(UUID order, UUID refund) {
-        return paymentReply(order, "RefundCompleted", """
-                {"orderId": "%s", "paymentId": "%s", "refundId": "%s",
-                 "amount": {"amountMinor": 6500, "currency": "USD"}, "completedAt": "2026-12-17T10:00:00Z"}
-                """.formatted(order, UUID.randomUUID(), refund));
     }
 }

@@ -25,7 +25,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** The tests play the parts of Inventory and Payment on Kafka. The deadline job is idle; tests call it themselves. */
+/** The tests play the parts of the other services on Kafka. The deadline job is idle; tests call it themselves. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "veyra.order.deadline-check-interval=PT1H", "veyra.outbox.interval=50ms",
         "veyra.messaging.retry-interval=10ms"})
@@ -35,6 +35,8 @@ abstract class OrderTestBase {
     static final String REPLIES = "veyra.inventory.events";
     static final String PAYMENT_COMMANDS = "veyra.payment.commands";
     static final String PAYMENT_REPLIES = "veyra.payment.events";
+    static final String FULFILLMENT_COMMANDS = "veyra.fulfillment.commands";
+    static final String FULFILLMENT_REPLIES = "veyra.fulfillment.events";
     static final String EVENTS = "veyra.order.events";
     static final StubShop SHOP = new StubShop();
 
@@ -120,6 +122,16 @@ abstract class OrderTestBase {
         return send(PAYMENT_REPLIES, order, type, payload);
     }
 
+    static UUID fulfillmentReply(UUID order, String type, String payload) {
+        return send(FULFILLMENT_REPLIES, order, type, payload);
+    }
+
+    static UUID replyFulfillmentCancelled(UUID order) {
+        return fulfillmentReply(order, "FulfillmentCancelled", """
+                {"orderId": "%s", "fulfillmentId": "%s"}
+                """.formatted(order, UUID.randomUUID()));
+    }
+
     private static UUID send(String topic, UUID order, String type, String payload) {
         UUID eventId = UUID.randomUUID();
         TestKafka.send(topic, order, """
@@ -167,6 +179,57 @@ abstract class OrderTestBase {
         return paymentReply(order, "PaymentFailed", """
                 {"orderId": "%s", "paymentId": null, "reason": "%s"}
                 """.formatted(order, reason));
+    }
+
+    UUID payableOrder() {
+        return payableOrder(UUID.randomUUID());
+    }
+
+    UUID payableOrder(UUID payment) {
+        UUID order = placeOrder();
+        replyReserved(order);
+        awaitStatus(order, "INVENTORY_RESERVED");
+        replyInitiated(order, payment);
+        awaitStatus(order, "PAYMENT_PENDING");
+        return order;
+    }
+
+    UUID paidOrder() {
+        return paidOrder(UUID.randomUUID());
+    }
+
+    UUID paidOrder(UUID payment) {
+        UUID order = payableOrder(payment);
+        replyPaid(order, payment);
+        awaitCommitted(order);
+        return order;
+    }
+
+    /** @return the reservation that the saga wants to commit */
+    UUID awaitCommitted(UUID order) {
+        return awaitMessages(COMMANDS, order, "ReserveInventory", "CommitReservation").getLast()
+                .getUUID("payload.reservationId");
+    }
+
+    static UUID replyCommitted(UUID order) {
+        return replyCommitted(order, UUID.randomUUID());
+    }
+
+    static UUID replyCommitted(UUID order, UUID reservation) {
+        return replyCommitted(order, reservation, UUID.randomUUID());
+    }
+
+    static UUID replyCommitted(UUID order, UUID reservation, UUID warehouse) {
+        return reply(order, "InventoryCommitted", """
+                {"orderId": "%s", "reservationId": "%s", "warehouseId": "%s"}
+                """.formatted(order, reservation, warehouse));
+    }
+
+    static UUID replyRefunded(UUID order, UUID refund) {
+        return paymentReply(order, "RefundCompleted", """
+                {"orderId": "%s", "paymentId": "%s", "refundId": "%s",
+                 "amount": {"amountMinor": 6500, "currency": "USD"}, "completedAt": "2026-12-17T10:00:00Z"}
+                """.formatted(order, UUID.randomUUID(), refund));
     }
 
     void makeOverdue(UUID order) {
