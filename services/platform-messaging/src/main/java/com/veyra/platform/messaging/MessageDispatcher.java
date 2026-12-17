@@ -52,7 +52,8 @@ public class MessageDispatcher {
             throw new UnprocessableMessageException("The message is not a valid envelope", e);
         }
         if (envelope == null || envelope.eventId() == null || envelope.eventType() == null
-                || envelope.correlationId() == null || envelope.payload() == null || !envelope.payload().isObject()) {
+                || envelope.occurredAt() == null || envelope.correlationId() == null || envelope.payload() == null
+                || !envelope.payload().isObject()) {
             throw new UnprocessableMessageException("The envelope is incomplete");
         }
         return envelope;
