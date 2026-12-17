@@ -2,6 +2,7 @@ package com.veyra.cart;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
@@ -10,6 +11,7 @@ import static org.hamcrest.Matchers.nullValue;
 
 import com.veyra.test.TestContainers;
 import com.veyra.test.TestIdentity;
+import com.veyra.test.TestKafka;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
@@ -47,6 +49,7 @@ class CartIT {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         TestContainers.redis(registry);
+        TestContainers.kafka(registry);
         TestIdentity.register(registry);
         registry.add("veyra.services.catalog", CATALOG::url);
     }
@@ -69,6 +72,7 @@ class CartIT {
     void addsChangesAndRemovesItems() {
         add("MUG-BLACK", 2).then().statusCode(200)
                 .body("items[0].productName", equalTo("Mug"))
+                .body("items[0].stock", equalTo("LOW_STOCK"))
                 .body("items[0].lineTotal.amountMinor", equalTo(3600));
         // The same SKU again increases the quantity instead of adding a line.
         add("MUG-BLACK", 1).then().statusCode(200).body("items", hasSize(1)).body("items[0].quantity", equalTo(3));
@@ -200,6 +204,37 @@ class CartIT {
         redis.expire(key, Duration.ofHours(1));
         remove("MUG-BLACK");
         assertThat(redis.getExpire(key, TimeUnit.DAYS)).isBetween(29L, 30L);
+    }
+
+    @Test
+    void deletesTheCartWhenItsOrderIsConfirmed() {
+        String ordered = add("MUG-BLACK", 1).path("id");
+
+        // An event about another cart of the same customer arrives first and must change nothing.
+        confirmOrder(UUID.randomUUID().toString());
+        confirmOrder(ordered);
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> !redis.hasKey("cart:v1:" + customerId));
+        String next = add("BOTTLE-500", 1).path("id");
+        confirmOrder(ordered);
+        String last = UUID.randomUUID().toString();
+        confirmOrderOf(UUID.fromString(last), last);
+        customer().when().get("/api/v1/cart").then().body("id", equalTo(next)).body("items", hasSize(1));
+    }
+
+    private void confirmOrder(String cartId) {
+        confirmOrderOf(customerId, cartId);
+    }
+
+    private static void confirmOrderOf(UUID customer, String cartId) {
+        UUID order = UUID.randomUUID();
+        TestKafka.send("veyra.order.events", customer, """
+                {"eventId": "%1$s", "eventType": "OrderConfirmed", "eventVersion": 1, "aggregateId": "%1$s",
+                 "occurredAt": "2026-12-17T10:00:00Z", "correlationId": "%1$s", "causationId": null,
+                 "payload": {"orderId": "%1$s", "customerId": "%2$s", "cartId": "%3$s",
+                             "total": {"amountMinor": 1800, "currency": "USD"},
+                             "confirmedAt": "2026-12-17T10:00:00Z"}}
+                """.formatted(order, customer, cartId));
     }
 
     private RequestSpecification customer() {

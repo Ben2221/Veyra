@@ -19,7 +19,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 class DependencyOutageIT {
 
-    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+            properties = "spring.kafka.listener.auto-startup=false")
     abstract static class Scenario {
 
         @Value("${local.server.port}")

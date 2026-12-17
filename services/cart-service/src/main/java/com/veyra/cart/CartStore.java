@@ -27,6 +27,7 @@ class CartStore {
     private static final RedisScript<String> ADD_ITEM = script("add-item");
     private static final RedisScript<String> SET_QUANTITY = script("set-quantity");
     private static final RedisScript<String> REMOVE_ITEM = script("remove-item");
+    private static final RedisScript<String> DELETE_CART = script("delete-cart");
 
     private final StringRedisTemplate redis;
     private final String lifetimeSeconds;
@@ -62,6 +63,11 @@ class CartStore {
 
     void remove(UUID customerId, String sku) {
         run(REMOVE_ITEM, customerId, sku, lifetimeSeconds);
+    }
+
+    /** Does nothing if the customer has a different cart by now. */
+    void delete(UUID customerId, UUID cartId) {
+        run(DELETE_CART, customerId, cartId.toString());
     }
 
     private Outcome run(RedisScript<String> script, UUID customerId, String... arguments) {

@@ -9,5 +9,5 @@ import java.util.UUID;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 record VariantOffer(String sku, String variantName, UUID productId, String productName, Money price,
-        String imageUrl) {
+        String imageUrl, String stock) {
 }
