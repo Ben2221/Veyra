@@ -55,7 +55,7 @@ Each phase is verified and reviewed before the next one starts.
 - [x] Saga with payment, compensation, deadlines and reconciliation
 - [x] Design how an admin refund reaches the saga (ADR 0012)
 - [x] Operator tools: retry a step, replay dead letters, record a refund made by hand
-- [ ] Review and approve Phase 5
+- [x] Review and approve Phase 5
 
 ## Phase 6: Fulfillment and notifications
 

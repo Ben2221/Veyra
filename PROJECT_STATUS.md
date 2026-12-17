@@ -4,7 +4,7 @@
 **Phase:** 5 of 8, payments and distributed transactions
 **State:** complete and verified in CI except for a real payment sandbox, which the project owner postponed. Awaiting the project owner's approval
 
-Phase 1 was approved on 2026-12-16, Phases 2, 3 and 4 on 2026-12-17. Phase 6 does not start until Phase 5 is approved.
+Phase 1 was approved on 2026-12-16, Phases 2, 3, 4 and 5 on 2026-12-17. Phase 7 does not start until Phase 6 is approved.
 
 **Nothing has ever been run against a real payment provider.** All payment results below come from the simulator in this repository.
 
