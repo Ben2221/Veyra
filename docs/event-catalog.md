@@ -2,7 +2,9 @@
 
 Every Kafka message in Veyra. The schemas in [contracts/messages](../contracts/messages) define the payloads, and [registry.json](../contracts/messages/registry.json) is the machine-readable form of this page. `python scripts/validate_contracts.py` checks that they agree.
 
-**Status:** contracts only. No service publishes or consumes messages yet. Publishing starts with the outbox in Phase 4, including the events of the existing Catalog service.
+**Status:** Catalog, Inventory and Order publish; Cart, Catalog, Inventory and Order consume. `OrderConfirmed` is consumed by Cart but not published before Phase 5. Payment, fulfillment and warehouse messages are contracts only. CI validates every message that the running stack sends against these schemas (`scripts/verify-messages.sh`).
+
+Products that existed before Phase 4, including the development seed, have never been announced. Analytics will need another way to learn of them in Phase 6.
 
 ## Envelope
 

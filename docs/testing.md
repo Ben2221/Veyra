@@ -12,7 +12,8 @@
 |---|---|---|---|
 | Contract | `scripts/validate_contracts.py` | Schemas, examples, topics and documentation agree | Phase 1 |
 | Infrastructure | `scripts/verify-infra.sh` | Database isolation, topics, Redis policies, telemetry | Phase 1 |
-| Running system | `scripts/verify-api.sh` | Main user actions through the gateway, and one trace across services | Phase 2 |
+| Running system | `scripts/verify-api.sh` | Main user actions through the gateway, orders while Inventory is stopped, and traces across services and Kafka | Phase 2 |
+| Real messages | `scripts/verify-messages.sh` | Every message the running stack sent matches its schema, topic and key; no dead letters | Phase 4 |
 | Unit | JUnit 5, Mockito | Transition table, pricing, allocation ranking | Phase 2 |
 | Repository | Testcontainers | Queries, constraints, migrations | Phase 2 |
 | API and security | Spring Boot Test, REST Assured | Validation, errors, roles, ownership | Phase 2 |
@@ -35,6 +36,8 @@ Testcontainers needs a running Docker engine, so Docker becomes a hard requireme
 6. Inventory is down while orders arrive. They complete after it returns.
 7. `ReleaseInventory` arrives before `ReserveInventory`. No stock stays held.
 
+Items 1, 2, 6 and 7 are covered since Phase 4: 1 by `MessagingIT`, 2 by `CheckoutIT`, 6 by `verify-api.sh` and 7 by `InventoryMessagingIT`. Item 4 is tested inside Inventory only (`ReservationIT`). The rest needs payment and fulfillment.
+
 ## Running the checks
 
 ```bash
@@ -42,10 +45,11 @@ python scripts/validate_contracts.py    # needs the jsonschema package
 (cd services && mvn verify)             # needs Java 25, Maven and Docker
 scripts/verify-infra.sh                 # needs the running stack
 scripts/verify-api.sh                   # needs the running stack
+scripts/verify-messages.sh              # after verify-api.sh; needs the jsonschema package
 ```
 
 Without Java or Docker, push a branch named `phase-*`. The workflow `services.yml` runs the tests and scans the images, and `platform.yml` starts the stack and runs the other scripts.
 
 ## Results
 
-The Phase 3 run on 2026-12-17 had 94 tests, none failed or skipped. Coverage has not been measured.
+The Phase 4 run on 2026-12-17 had 142 tests, none failed or skipped. Coverage has not been measured.

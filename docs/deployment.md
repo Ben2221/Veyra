@@ -2,13 +2,14 @@
 
 ## Development
 
-Requirements: Docker Engine with Compose v2, and Bash with `curl`. On Windows, use WSL 2 or Git Bash. The stack uses about 2.5 GiB shortly after starting; the container limits add up to about 6.9 GB. The first start builds the services, which takes several minutes. Java and Maven are not needed for that.
+Requirements: Docker Engine with Compose v2, and Bash with `curl`. On Windows, use WSL 2 or Git Bash. The stack uses about 3 GiB shortly after starting; the container limits add up to about 7.9 GB. The first start builds the services, which takes several minutes. Java and Maven are not needed for that.
 
 ```bash
 scripts/init-env.sh        # creates .env with random secrets
 docker compose up -d --build
 scripts/verify-infra.sh    # tests the infrastructure by behaviour
 scripts/verify-api.sh      # tests the API through the gateway
+scripts/verify-messages.sh # tests the messages this caused; needs Python with jsonschema
 ```
 
 | Service | Address | Sign-in |
@@ -34,6 +35,7 @@ Stop with `docker compose down`. Adding `-v` also **deletes all data**.
 - **Password authentication fails after recreating `.env`:** PostgreSQL keeps the passwords from its first start. Restore the old `.env`, or reset with `docker compose down -v`.
 - **`bad interpreter` or `\r` errors:** a script has Windows line endings. `.gitattributes` prevents this in a fresh clone.
 - **`kafka-init` shows `Exited (0)`:** this is correct. It creates the topics and stops.
+- **Orders stay `PENDING`:** check that Inventory runs, then the alerts in Prometheus and the topics ending in `.dlt` in Kafka UI.
 
 ## Topology
 

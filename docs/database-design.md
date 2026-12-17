@@ -1,6 +1,6 @@
 # Database design
 
-Identity, Catalog, Cart and Inventory exist, and their Flyway migrations are the source of truth for exact columns. The other services are design.
+Identity, Catalog, Cart, Inventory and Order exist, and their Flyway migrations are the source of truth for exact columns. The other services are design.
 
 ## Ownership
 
@@ -40,10 +40,10 @@ Each service that publishes messages has an outbox, and each PostgreSQL-backed c
 
 | Table | Key columns | Constraints and indexes |
 |---|---|---|
-| `outbox_messages` | `id BIGINT IDENTITY`, `event_id`, `topic`, `partition_key`, `envelope JSONB`, `attempts`, `published_at`, `parked_at` | `UNIQUE (event_id)`; partial index on `id WHERE published_at IS NULL` |
+| `outbox_messages` | `id BIGINT IDENTITY`, `event_id`, `topic`, `partition_key`, `envelope JSONB`, `traceparent`, `attempts`, `published_at`, `parked_at` | `UNIQUE (event_id)`; partial index on `id WHERE published_at IS NULL` |
 | `processed_messages` | `consumer`, `event_id`, `processed_at` | `PRIMARY KEY (consumer, event_id)`; index on `processed_at` for cleanup |
 
-Cart is the exception. It has no PostgreSQL database, and its only message handler deletes a cart by ID, which is naturally idempotent.
+Two consumers need no deduplication table, because repeating their work has no effect. Cart, which has no PostgreSQL database, deletes a cart by ID. Catalog keeps a stock level only if its version is newer.
 
 ### Inventory
 
@@ -77,6 +77,7 @@ erDiagram
         uuid warehouse_id
         text status
         timestamptz expires_at
+        uuid correlation_id
     }
     RESERVATION_LINES {
         uuid reservation_id PK
@@ -124,9 +125,11 @@ erDiagram
         uuid id PK
         text order_number UK
         uuid customer_id
+        uuid cart_id
+        text contact_email
         text status
         bigint total_minor
-        char currency
+        text currency
         bigint version
     }
     ORDER_LINES {
@@ -150,23 +153,25 @@ erDiagram
         uuid order_id PK
         text step
         uuid reservation_id
-        uuid payment_id
+        uuid warehouse_id
+        uuid correlation_id
         timestamptz deadline_at
         int attempts
         boolean needs_attention
     }
     IDEMPOTENCY_KEYS {
         uuid customer_id PK
-        text key PK
+        uuid key PK
         text request_hash
         uuid order_id FK
     }
 ```
 
+- The order also stores the shipping address. The payment ID is added to the saga in Phase 5.
 - Product name and unit price are copied onto the line. A later catalogue change must not rewrite past orders.
 - Index `orders (customer_id, created_at DESC)` serves order history; `orders (status, created_at DESC)` serves the admin list.
 - Partial index on `order_sagas (deadline_at) WHERE deadline_at IS NOT NULL` serves the deadline job.
-- `orders.version` gives optimistic locking. A customer's cancellation and an arriving event can touch the same order at once; the loser reloads and re-evaluates.
+- A customer's cancellation and an arriving event can touch the same order at once. Every change therefore starts with `SELECT ... FOR UPDATE` on the order, so the second waits and then sees the new status. `orders.version` would detect code that forgets the lock.
 
 ### Payment
 
@@ -218,7 +223,7 @@ erDiagram
 | Service | Tables | Notable constraints and indexes |
 |---|---|---|
 | Identity | `users`, `user_roles`, `sessions`, `refresh_tokens`, `audit_log` | Unique `email`, which a check keeps in lower case; unique `token_hash`. Each login is one `sessions` row, and locking it stops a refresh from slipping past a simultaneous revocation |
-| Catalog | `categories`, `products`, `product_variants`, `product_images`, `availability_ref`, `audit_log` | Unique SKU; unique category slug; GIN index on a generated `tsvector` for search; indexes on `(category_id, status)`, newest first and price; `price_minor >= 0`. `availability_ref` follows in Phase 4 |
+| Catalog | `categories`, `products`, `product_variants`, `product_images`, `availability_ref`, `audit_log` | Unique SKU; unique category slug; GIN index on a generated `tsvector` for search; indexes on `(category_id, status)`, newest first and price; `price_minor >= 0`. `availability_ref` is Catalog's copy of stock levels, keyed by `(warehouse_id, sku)` |
 | Fulfillment | `warehouses`, `fulfillment_orders`, `fulfillment_lines`, `shipments`, `shipment_events` | Unique warehouse code; unique `order_id`; index `(warehouse_id, status, created_at)` for the work queue |
 | Notification | `order_contacts`, `notifications` | Unique `(event_id, channel)`, so a message is recorded once |
 | Analytics | `daily_revenue`, `product_sales`, `stock_levels`, `fulfillment_times`, `order_facts`, `product_ref` | Keyed by reporting dimension; updated by upsert |

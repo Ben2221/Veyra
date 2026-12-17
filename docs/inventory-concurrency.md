@@ -1,6 +1,6 @@
 # Inventory concurrency
 
-**Status:** implemented in `services/inventory-service`, except that nothing calls it yet from outside. The Order Service will do so through Kafka in Phase 4. Until then only tests and the expiry job use reservations.
+**Status:** implemented in `services/inventory-service`. The Order Service reserves and releases stock through Kafka. `CommitReservation` is handled but not sent before Phase 5, and nothing triggers `FULFILLED` before Phase 6.
 
 ## The race
 
@@ -28,7 +28,7 @@ UPDATE stock_items
    AND reserved + :reservedDelta >= 0;
 ```
 
-For a reservation, `onHandDelta` is 0 and the condition means "at least this many units are available". Adjustments, transfers, releases and shipments use the same statement with other deltas, so one condition protects every path. It is the only statement that changes stock (`StockLedger`), and it also writes the movement.
+For a reservation, `onHandDelta` is 0 and the condition means "at least this many units are available". Adjustments, transfers, releases and shipments use the same statement with other deltas, so one condition protects every path. It is the only statement that changes stock (`StockLedger`), and it also writes the movement and the `StockLevelChanged` event.
 
 One row updated means the stock is held. Zero rows means there was not enough.
 
@@ -102,7 +102,7 @@ The expiry job selects overdue rows with `FOR UPDATE SKIP LOCKED`, one reservati
 
 Reservations for one SKU at one warehouse run one after another. At an assumed 2 to 5 ms per transaction, that is roughly 200 to 500 per second for a single item, while different items run in parallel. Phase 8 load tests will replace this estimate with a measurement. If one item ever needs more, its stock can be split across several rows.
 
-Commands arrive through Kafka, so the number of partitions also limits how many reservations run at once.
+Commands arrive through Kafka, so the number of partitions also limits how many reservations run at once: at most 6, and 3 per instance.
 
 ## Required test
 

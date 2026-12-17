@@ -34,6 +34,8 @@ stateDiagram-v2
     REFUNDED --> [*]
 ```
 
+**Status:** Phase 4 reaches `PENDING`, `INVENTORY_RESERVED`, `CANCELLATION_PENDING`, `CANCELLED` and `FAILED`. The other states need payment and fulfillment.
+
 `DELIVERED` is normally the end of an order, but it stays open to an administrator's refund.
 
 ## What each state means
@@ -57,7 +59,7 @@ An order cancelled after payment ends as `REFUNDED`. Its history still shows the
 
 ## Rules
 
-- One class in the Order Service holds the transition table. Nothing else assigns a status.
+- `OrderStatus` in the Order Service holds the transition table, and only `Order.transitionTo` changes a status. `OrderStatusTest` compares the table with the diagram above.
 - A transition that is not in the diagram is rejected. From the API that means `409 INVALID_ORDER_STATE`. From a message, see below.
 - Every transition writes a row to `order_status_history`, with its reason and the event that caused it, in the same transaction.
 

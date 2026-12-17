@@ -1,5 +1,7 @@
 # Order saga, outbox and failure handling
 
+**Status:** the reservation step, its compensation, the deadlines, the outbox, deduplication and dead letter topics are implemented. Payment follows in Phase 5 and fulfillment in Phase 6. Until payment exists, an order stops at `INVENTORY_RESERVED`. When the 15 minute payment window ends, it becomes `FAILED` with reason `PAYMENT_EXPIRED` and its stock is released.
+
 The Order Service orchestrates the saga. It stores the current step in `order_sagas`, sends commands over Kafka and reacts to the replies. [ADR 0002](adr/0002-orchestrated-saga-over-kafka.md) explains why orchestration was chosen over choreography.
 
 ## Successful order
@@ -89,7 +91,9 @@ A timeout means "unknown", not "failed". Releasing stock on a timeout alone coul
 
 ## Deadlines
 
-A scheduled job in the Order Service finds sagas past their deadline using `FOR UPDATE SKIP LOCKED`, so several instances can run it safely.
+Each handler first locks the order's row. Replies, cancellations and deadlines for one order therefore act one after another, and each decides by the status it finds. The deadline job takes the same lock first, so the two cannot deadlock.
+
+A scheduled job in the Order Service checks every 5 seconds for sagas past their deadline, using `FOR UPDATE SKIP LOCKED`, so several instances can run it safely.
 
 | Waiting for | Deadline | When it passes |
 |---|---|---|
@@ -99,11 +103,13 @@ A scheduled job in the Order Service finds sagas past their deadline using `FOR 
 | Reply to `CancelFulfillment` | 2 min | Resend. After 5 attempts, set `needs_attention` |
 | `RefundCompleted` | 24 h | Set `needs_attention` |
 
+A late reply still continues the saga and clears `needs_attention`. If a resent `ReserveInventory` succeeds after the order has already failed or been cancelled, the saga releases the stock again.
+
 A resent command is a new message with a new `eventId`, because the original ID might already be recorded as processed. The handler recognises it by its business key, such as the order ID, and repeats its earlier reply. A reservation lasts 30 minutes, twice the payment window, so expiry is a safety net and not the normal way stock is released.
 
 ## Transactional outbox
 
-Writing to the database and then to Kafka can fail between the two. Instead, the message is written to `outbox_messages` in the business transaction, and a publisher sends it afterwards.
+Writing to the database and then to Kafka can fail between the two. Instead, the message is written to `outbox_messages` in the business transaction, and a publisher sends it afterwards, usually within half a second.
 
 ```mermaid
 flowchart LR
@@ -126,8 +132,9 @@ flowchart LR
 |---|---|
 | Publisher crashes before sending | The rows are still unpublished; the next run sends them |
 | Publisher crashes after sending but before committing | The rows are sent again; consumers deduplicate by `eventId` |
-| Kafka is down | Business transactions continue and the outbox grows. A metric tracks the age of the oldest row |
+| Kafka is down | Business transactions continue and the outbox grows. A metric tracks the age of the oldest row. Failures during an outage do not count as attempts, so a long one parks nothing |
 | One message can never be sent, for example because it is too large | It is parked after 10 attempts with an alert. Later rows with the same partition key wait behind it, so order is kept |
+| A topic does not exist | Looks like an outage to the producer, so the whole outbox waits and the alert fires. Topics are created before the services start |
 | Table growth | A daily job deletes rows published more than 3 days ago |
 
 **Ordering.** Identity values are assigned before commit, so a lower `id` can become visible after a higher one. The publisher therefore searches for *unpublished* rows and never for "`id` greater than the last one sent", which would skip rows. Two changes to the same aggregate cannot be reordered, because the second waits for the first one's row lock before it inserts its outbox row. Sending must also be sequential per key, which is why only one publisher per service may be active.
@@ -141,11 +148,13 @@ flowchart LR
 | Duplicate | `eventId` already recorded | Acknowledge and skip |
 | Business rejection | Not enough stock | Not an error: publish the failure event |
 
-**Retries block the partition on purpose.** Retry topics would let a later message for the same order overtake an earlier one. The total delay is about 31 seconds, well below Kafka's default 5 minute poll limit. The Notification Service is the exception: the order of its emails matters little, so it uses retry topics and a slow mail server does not hold up other messages.
+**Retries block the partition on purpose.** Retry topics would let a later message for the same order overtake an earlier one. The total delay is about 31 seconds. The Notification Service is the exception: the order of its emails matters little, so it uses retry topics and a slow mail server does not hold up other messages.
 
 If `ReleaseInventory` still arrives before `ReserveInventory`, for example after a dead letter replay, Inventory stores a released reservation for that order. The late reserve finds it and is refused, so no stock is stranded. Payment does the same when `CancelPayment` arrives first.
 
-**Dead letter topics** are named `<topic>.<consumer>.dlt`. The consumer is part of the name because each group fails independently, and a replay must reach only the group that failed. Replaying is a manual operator action after the cause is fixed, and is safe because consumers deduplicate.
+**Dead letter topics** are named `<topic>.<consumer>.dlt`. The consumer is part of the name because each group fails independently, and a replay must reach only the group that failed. They keep messages for 14 days. Replaying is a manual operator action after the cause is fixed, and is safe because consumers deduplicate.
+
+The implementation of all this is the library `services/platform-messaging`.
 
 ## Idempotency
 
@@ -162,4 +171,4 @@ Two simultaneous order requests with one key are settled by the database. The se
 
 ## Operator recovery
 
-Sagas with `needs_attention` and messages in dead letter topics both raise alerts. An operator can resend the current step, replay a dead letter, or record a refund that was made in the provider's dashboard. Each action is written to the audit log. These tools are built in Phase 5.
+Sagas with `needs_attention` and messages in dead letter topics both raise alerts. An operator can resend the current step, replay a dead letter, or record a refund that was made in the provider's dashboard. Each action is written to the audit log. These tools are built in Phase 5. Until then, `GET /admin/orders?needsAttention=true` lists the affected orders.

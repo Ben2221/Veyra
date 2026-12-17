@@ -6,7 +6,7 @@ Veyra is a distributed commerce and order management platform. It coordinates pr
 
 Its focus is the hard part of commerce: an order involves stock, money and goods held by different systems that cannot share a transaction. Veyra is designed so that stock is never oversold, a retry never charges twice, and an interrupted order always reaches a known state.
 
-> **Status: Phase 3 of 8, cart and inventory.** Customers can register, browse products and fill a cart through the API, and staff can manage stock. Reservations work but are not connected to orders yet. Orders and payments exist only as design. [PROJECT_STATUS.md](PROJECT_STATUS.md) lists what has and has not been verified.
+> **Status: Phase 4 of 8, order management.** Through the API, customers can register, browse products, fill a cart, place an order and cancel it. Stock is reserved and released through Kafka. Orders cannot be paid yet, so each one ends after 15 minutes. [PROJECT_STATUS.md](PROJECT_STATUS.md) lists what has and has not been verified.
 
 ## Architecture
 
@@ -36,11 +36,12 @@ scripts/init-env.sh        # creates .env with random secrets
 docker compose up -d --build
 scripts/verify-infra.sh    # tests database isolation, topics, Redis and telemetry
 scripts/verify-api.sh      # tests the API through the gateway
+scripts/verify-messages.sh # tests the messages this caused; needs Python with jsonschema
 
 curl 'http://localhost:8080/api/v1/products/search?q=mug'
 ```
 
-This starts the API Gateway, Identity, Catalog, Cart, Inventory, PostgreSQL, two Redis instances, Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit. Addresses and troubleshooting are in [deployment.md](docs/deployment.md#development).
+This starts the API Gateway, Identity, Catalog, Cart, Inventory, Order, PostgreSQL, two Redis instances, Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit. Addresses and troubleshooting are in [deployment.md](docs/deployment.md#development).
 
 ## Repository
 
