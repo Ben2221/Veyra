@@ -44,7 +44,7 @@ Each phase is verified and reviewed before the next one starts.
 - [x] Delete the cart when its order is confirmed
 - [x] Reservation step of the saga
 - [x] Catalogue availability from stock events
-- [ ] Review and approve Phase 4
+- [x] Review and approve Phase 4
 
 ## Phase 5: Payments and distributed transactions
 
