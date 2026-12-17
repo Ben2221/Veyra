@@ -1,6 +1,6 @@
 # Security
 
-**Status:** authentication, authorization and audit are implemented in the gateway, Identity, Catalog, Cart and Inventory. Rules about orders, payments and fulfillment are design.
+**Status:** authentication, authorization and audit are implemented in the gateway, Identity, Catalog, Cart, Inventory and Order. Rules about payments and fulfillment are design.
 
 ## Authentication
 
@@ -38,7 +38,8 @@ Registration always creates a `CUSTOMER`. The first administrator is created fro
 | Cross-site scripting | React escaping, a strict content security policy, no token in browser storage |
 | Cross-site request forgery | The API uses a bearer header; the one cookie is `SameSite=Strict` |
 | Card data exposure | The card form is hosted by the provider; Veyra never receives the number |
-| Secrets in logs | No logging of tokens, passwords, cookies or webhook bodies |
+| Secrets and personal data in logs | No logging of tokens, passwords, cookies, webhook bodies or message contents |
+| Forged or malformed message | Every payload is validated. Invalid ones go to a dead letter topic. Forging is not prevented until Kafka has authentication |
 | Vulnerable dependency | CI scans every image and fails if a high or critical vulnerability has a fix |
 
 If Redis is down, general rate limiting lets requests through, because it protects capacity. Login rate limiting refuses them, because it protects accounts.

@@ -102,23 +102,93 @@ request "exclude units in transit" 200 '"onHand":6' "${admin[@]}" "$base/invento
 request "receive the transfer" 200 RECEIVED "${admin[@]}" -X POST "$base/admin/inventory/transfers/$transfer/receive"
 request "count received units again" 200 '"onHand":10' "${admin[@]}" "$base/inventory/$sku"
 
+echo "Orders"
+# eventually <label> <text expected in the body> <curl arguments...>: messages take a moment to arrive
+eventually() {
+  local label="$1" text="$2" deadline=$((SECONDS + 60)); shift 2
+  until curl -sS -m 15 -o "$body_file" "$@" && grep -qF -- "$text" "$body_file"; do
+    if (( SECONDS >= deadline )); then
+      printf '  FAIL  %s: %s\n' "$label" "$(head -c 300 "$body_file")"
+      failures=$((failures + 1))
+      return
+    fi
+    sleep 1
+  done
+  printf '  ok    %s\n' "$label"
+}
+order_id() { sed -n 's/^{"id":"\([^"]*\)".*/\1/p' "$body_file"; }
+checkout() {
+  printf '{"expectedTotal":{"amountMinor":%s,"currency":"USD"},"contactEmail":"%s","shippingAddress":%s}' \
+    "$1" "$email" '{"recipient":"Sample Customer","line1":"1 Example Street","city":"Springfield","postalCode":"12345","countryCode":"US"}'
+}
+place_order() {
+  request "$1" 201 '"status":"PENDING"' "${customer[@]}" "${json[@]}" -H "Idempotency-Key: $2" \
+    -d "$(checkout "$3")" "$base/orders"
+}
+set_mugs() {
+  request "put $1 mugs into the cart" 200 "\"quantity\":$1" "${customer[@]}" "${json[@]}" \
+    -X PUT -d "{\"quantity\":$1}" "$base/cart/items/MUG-STONE-BLACK"
+}
+
+eventually "show stock in the catalogue" '"inStock":true' "$base/products/search?q=mug"
+request "refuse an empty cart" 409 CART_EMPTY "${customer[@]}" "${json[@]}" -H "Idempotency-Key: $(new_uuid)" \
+  -d "$(checkout 3600)" "$base/orders"
+request "fill the cart" 200 '"subtotal":{"amountMinor":3600' "${customer[@]}" "${json[@]}" \
+  -d '{"sku":"MUG-STONE-BLACK","quantity":2}' "$base/cart/items"
+request "refuse a total the customer did not see" 409 PRICE_CHANGED "${customer[@]}" "${json[@]}" \
+  -H "Idempotency-Key: $(new_uuid)" -d "$(checkout 1)" "$base/orders"
+
+order_key="$(new_uuid)"
+place_order "place an order" "$order_key" 3600
+order="$(order_id)"
+request "return the same order for a repeated request" 201 "\"id\":\"$order\"" "${customer[@]}" "${json[@]}" \
+  -H "Idempotency-Key: $order_key" -d "$(checkout 3600)" "$base/orders"
+eventually "reserve its stock" '"status":"INVENTORY_RESERVED"' "${customer[@]}" "$base/orders/$order"
+request "keep the cart until the order is confirmed" 200 MUG-STONE-BLACK "${customer[@]}" "$base/cart"
+request "refuse the order to another user" 403 FORBIDDEN "${admin[@]}" "$base/orders/$order"
+request "show the order to an administrator" 200 '"sagaStep":"AWAITING_PAYMENT"' "${admin[@]}" "$base/admin/orders/$order"
+request "cancel the order" 202 "" "${customer[@]}" -X POST "$base/orders/$order/cancel"
+eventually "release its stock" '"status":"CANCELLED"' "${customer[@]}" "$base/orders/$order"
+
+# More than any warehouse holds, but within the limit of the cart.
+request "put a scarce product into the cart" 200 LAMP-TASK "${customer[@]}" "${json[@]}" \
+  -d '{"sku":"LAMP-TASK","quantity":99}' "$base/cart/items"
+total="$(sed -n 's/.*"subtotal":{"amountMinor":\([0-9]*\).*/\1/p' "$body_file")"
+place_order "accept an order that cannot be filled" "$(new_uuid)" "$total"
+order="$(order_id)"
+eventually "fail it" '"reason":"INVENTORY_UNAVAILABLE"' "${customer[@]}" "$base/orders/$order"
+request "remove the scarce product" 204 "" "${customer[@]}" -X DELETE "$base/cart/items/LAMP-TASK"
+
+set_mugs 1
+docker compose stop inventory-service > /dev/null 2>&1
+place_order "accept an order while Inventory is down" "$(new_uuid)" 1800
+order="$(order_id)"
+sleep 5
+request "leave it pending" 200 '"status":"PENDING"' "${customer[@]}" "$base/orders/$order"
+docker compose start inventory-service > /dev/null 2>&1
+eventually "reserve its stock once Inventory is back" '"status":"INVENTORY_RESERVED"' "${customer[@]}" "$base/orders/$order"
+request "cancel it" 202 "" "${customer[@]}" -X POST "$base/orders/$order/cancel"
+eventually "complete the cancellation" '"status":"CANCELLED"' "${customer[@]}" "$base/orders/$order"
+
 echo "Tracing"
-trace_found=false
-deadline=$((SECONDS + 60))
-until $trace_found || (( SECONDS >= deadline )); do
-  if curl -fsS -m 10 -G "http://localhost:${TEMPO_HOST_PORT}/api/search" --data-urlencode \
-      'q={ resource.service.name = "api-gateway" } >> { resource.service.name = "cart-service" } >> { resource.service.name = "catalog-service" }' \
-      | grep -q '"traceID"'; then
-    trace_found=true
-  else
+# trace <label> <services, outermost first>
+trace() {
+  local label="$1" query="" service deadline=$((SECONDS + 60)); shift
+  for service in "$@"; do
+    query="${query:+$query >> }{ resource.service.name = \"$service\" }"
+  done
+  until curl -fsS -m 10 -G "http://localhost:${TEMPO_HOST_PORT}/api/search" --data-urlencode "q=$query" \
+      | grep -q '"traceID"'; do
+    if (( SECONDS >= deadline )); then
+      echo "  FAIL  $label"; failures=$((failures + 1))
+      return
+    fi
     sleep 3
-  fi
-done
-if $trace_found; then
-  echo "  ok    one trace covers the gateway, the cart and the catalogue"
-else
-  echo "  FAIL  one trace covers the gateway, the cart and the catalogue"; failures=$((failures + 1))
-fi
+  done
+  echo "  ok    $label"
+}
+trace "one trace covers the gateway, the cart and the catalogue" api-gateway cart-service catalog-service
+trace "one trace follows an order through Kafka and back" api-gateway order-service inventory-service order-service
 
 echo
 if (( failures > 0 )); then

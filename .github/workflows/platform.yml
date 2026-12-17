@@ -47,6 +47,12 @@ jobs:
         run: scripts/verify-infra.sh
       - name: Verify the API
         run: scripts/verify-api.sh
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install jsonschema==4.23.0
+      - name: Verify the messages that were sent
+        run: scripts/verify-messages.sh
       - name: Show memory use
         run: docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}'
       - name: Show container state on failure

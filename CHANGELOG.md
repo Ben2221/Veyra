@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Order Service: idempotent checkout, status history, cancellation, and a saga that reserves and releases stock with deadlines and retries.
+- Messaging library: transactional outbox, consumer deduplication, retries and dead letter topics, with traces and correlation IDs that continue through Kafka.
+- Inventory carries out reservation commands from Kafka and announces every stock level.
+- Catalog publishes product events and shows availability; the cart repeats it.
+- The cart is deleted when its order is confirmed.
+- Alerts for delayed or parked messages, dead letters and orders that need attention.
+- A check of every message in the running stack against its contract.
 - Cart Service: carts in Redis with price validation, limits and expiry after 30 days.
 - Inventory Service: stock, adjustments, transfers, movement ledger, and reservations with warehouse allocation and expiry.
 - Concurrency tests, including 100 buyers for 10 units.

@@ -14,7 +14,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.flyway.locations=classpath:db/migration,classpath:db/seed",
-        "spring.data.redis.host=localhost", "spring.data.redis.port=1"})
+        "spring.data.redis.host=localhost", "spring.data.redis.port=1",
+        "spring.kafka.listener.auto-startup=false"})
 class CatalogWithoutRedisIT {
 
     @Value("${local.server.port}")
@@ -23,6 +24,7 @@ class CatalogWithoutRedisIT {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         TestContainers.postgres(registry);
+        TestContainers.kafka(registry);
         TestIdentity.register(registry);
     }
 

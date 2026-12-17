@@ -26,7 +26,7 @@ class ProductCache {
 
     private static final Logger log = LoggerFactory.getLogger(ProductCache.class);
     /** Raise the number when ProductDetail changes, so that old entries are not read. */
-    private static final String PREFIX = "catalog:product:v1:";
+    private static final String PREFIX = "catalog:product:v2:";
 
     private final StringRedisTemplate redis;
     private final JsonMapper json;

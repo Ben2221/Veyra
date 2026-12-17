@@ -26,6 +26,8 @@ services:
     <<: *hardening
   inventory-service:
     <<: *hardening
+  order-service:
+    <<: *hardening
   postgres:
     <<: *hardening
   redis-cache:

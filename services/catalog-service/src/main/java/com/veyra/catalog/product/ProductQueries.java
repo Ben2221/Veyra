@@ -79,7 +79,9 @@ class ProductQueries {
         // The ID makes the order complete, so that no product repeats or disappears between pages.
         List<ProductSummary> items = jdbc.sql("""
                 select p.id, p.name, p.status, p.currency, p.from_price_minor, c.slug,
-                       (select i.url from product_images i where i.product_id = p.id and i.position = 0) as image_url
+                       (select i.url from product_images i where i.product_id = p.id and i.position = 0) as image_url,
+                       exists (select 1 from product_variants v join availability_ref a on a.sku = v.sku
+                               where v.product_id = p.id and a.available > 0) as in_stock
                 """ + from + " order by " + orderBy + ", p.id limit :limit offset :offset")
                 .params(parameters)
                 .query((row, number) -> new ProductSummary(
@@ -88,7 +90,8 @@ class ProductQueries {
                         ProductStatus.valueOf(row.getString("status")),
                         row.getString("slug"),
                         new Money(row.getLong("from_price_minor"), row.getString("currency")),
-                        row.getString("image_url")))
+                        row.getString("image_url"),
+                        row.getBoolean("in_stock")))
                 .list();
         return PageResponse.of(items, page, size, total);
     }
@@ -97,7 +100,8 @@ class ProductQueries {
     List<VariantOffer> findOffers(List<String> skus) {
         return jdbc.sql("""
                 select v.sku, v.name as variant_name, v.price_minor, p.id, p.name, p.currency,
-                       (select i.url from product_images i where i.product_id = p.id and i.position = 0) as image_url
+                       (select i.url from product_images i where i.product_id = p.id and i.position = 0) as image_url,
+                       (select max(a.available) from availability_ref a where a.sku = v.sku) as available
                 from product_variants v join products p on p.id = v.product_id
                 where v.sku in (:skus) and p.status = 'ACTIVE'
                 order by v.sku
@@ -109,7 +113,9 @@ class ProductQueries {
                         row.getObject("id", UUID.class),
                         row.getString("name"),
                         new Money(row.getLong("price_minor"), row.getString("currency")),
-                        row.getString("image_url")))
+                        row.getString("image_url"),
+                        // Null, for a SKU that was never in stock, is read as 0.
+                        StockStatus.of(row.getInt("available"))))
                 .list();
     }
 }

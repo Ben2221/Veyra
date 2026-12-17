@@ -42,17 +42,36 @@ Each service generates an OpenAPI document from its code at `/v3/api-docs`. The 
 
 ### Endpoints with special behaviour
 
-**`POST /orders`** requires an `Idempotency-Key` header and returns `201` with status `PENDING`. Stock has not been checked yet. The client polls `GET /orders/{id}`.
+**`POST /orders`** requires an `Idempotency-Key` header containing a UUID and returns `201` with status `PENDING`. Stock has not been checked yet. The client polls `GET /orders/{id}`.
+
+```json
+{
+  "expectedTotal": { "amountMinor": 3600, "currency": "USD" },
+  "contactEmail": "customer@example.com",
+  "shippingAddress": {
+    "recipient": "Sample Customer", "line1": "1 Example Street", "city": "Springfield",
+    "postalCode": "12345", "countryCode": "US"
+  }
+}
+```
+
+The items come from the customer's cart and the prices from Catalog. `line2` and `region` are optional. Refusals are `409 CART_EMPTY`, `409 PRODUCT_UNAVAILABLE` and `409 PRICE_CHANGED`, and `503 CART_UNAVAILABLE` or `503 CATALOG_UNAVAILABLE` if a service is down. In all these cases nothing was stored, so the same key can be used again. Repeating a successful request returns the same order, even if the cart has changed since. The cart is kept until the order is confirmed.
+
+**`POST /orders/{id}/cancel`** returns `202`. The order is `CANCELLATION_PENDING` until Inventory has released its stock. Repeating the call changes nothing. An order that can no longer be cancelled gives `409 INVALID_ORDER_STATE`.
+
+**`GET /admin/orders`** filters by `customerId`, `status` and `needsAttention`. The last one finds orders whose process stopped because a service did not reply.
 
 **`POST /payments`** takes only an `orderId`. It does not decide the amount: the saga has already created the payment with the correct total. The call returns what the browser needs to complete it. Repeating it returns the same payment. If the saga has not reached that point, it returns `409 PAYMENT_NOT_READY`.
 
 **`POST /payments/{id}/refund`** is for delivered orders. The order must enter `REFUND_PENDING`, which only the Order Service may decide. How this call reaches the saga is an open design point for Phase 5.
 
-**`GET /products`** accepts `category` (slug), `minPrice` and `maxPrice` (minor units), and sorts by `name`, `price` or `createdAt`. A product's list price is its cheapest variant. `GET /products/search` adds `q`, which matches words or an exact SKU, and sorts by relevance unless told otherwise.
+**`GET /products`** accepts `category` (slug), `minPrice` and `maxPrice` (minor units), and sorts by `name`, `price` or `createdAt`. A product's list price is its cheapest variant. `GET /products/search` adds `q`, which matches words or an exact SKU, and sorts by relevance unless told otherwise. `inStock` tells whether any variant is available.
+
+**`GET /products/{id}`** shows for each variant `stock`: `IN_STOCK`, `LOW_STOCK` (5 or fewer) or `OUT_OF_STOCK`. It counts the warehouse with the most units, because an order is not split. The value follows Inventory with a short delay and is not a promise.
 
 **`PUT /admin/products/{id}`** replaces the product and must contain the `version` that was read. If someone else changed it in between, the answer is `409 VERSION_CONFLICT`. Variants of a published product can be added and changed but not removed, because stock and carts refer to them.
 
-**`GET /cart`** prices every item with the catalogue's current price and adds the subtotal. `priceChanged` is true if the price differs from the one the customer last accepted, and setting the quantity accepts the new one. An item that is no longer sold stays visible with `available: false` and is not counted. The item ID is the SKU. Without Catalog the cart answers `503 CATALOG_UNAVAILABLE`, but items can still be removed. A cart holds at most 50 different items, 99 units of each, in one currency. It does not check stock.
+**`GET /cart`** prices every item with the catalogue's current price and adds the subtotal. `priceChanged` is true if the price differs from the one the customer last accepted, and setting the quantity accepts the new one. An item that is no longer sold stays visible with `available: false` and is not counted. The item ID is the SKU. Without Catalog the cart answers `503 CATALOG_UNAVAILABLE`, but items can still be removed. A cart holds at most 50 different items, 99 units of each, in one currency. Each item repeats the catalogue's `stock`, but the cart does not refuse sold-out items.
 
 **`POST /admin/inventory/adjustments`** and **`/transfers`** require an `Idempotency-Key` header containing a UUID. Without it, a repeated request could count one delivery twice. Units that are reserved for orders cannot be removed or transferred: `409 INSUFFICIENT_STOCK`. A transfer takes stock from the source at once and adds it to the target only when it is received. A lost delivery is received and then adjusted with reason `LOST`.
 

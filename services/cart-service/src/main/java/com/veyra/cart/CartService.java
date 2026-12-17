@@ -65,11 +65,11 @@ class CartService {
         Money priceWhenAdded = new Money(item.priceMinor(), currency);
         if (offer == null) {
             return new CartResponse.Item(item.sku(), item.sku(), null, null, null, null, item.quantity(), false,
-                    null, priceWhenAdded, false, null);
+                    null, null, priceWhenAdded, false, null);
         }
         Money price = offer.price();
         return new CartResponse.Item(item.sku(), item.sku(), offer.productId(), offer.productName(),
-                offer.variantName(), offer.imageUrl(), item.quantity(), true, price, priceWhenAdded,
+                offer.variantName(), offer.imageUrl(), item.quantity(), true, offer.stock(), price, priceWhenAdded,
                 !price.equals(priceWhenAdded), new Money(price.amountMinor() * item.quantity(), price.currency()));
     }
 

@@ -18,18 +18,22 @@ class ProductService {
     private final CategoryRepository categories;
     private final AuditLog audit;
     private final ApplicationEventPublisher events;
+    private final ProductEvents messages;
+    private final Availability availability;
 
     ProductService(ProductRepository products, CategoryRepository categories, AuditLog audit,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, ProductEvents messages, Availability availability) {
         this.products = products;
         this.categories = categories;
         this.audit = audit;
         this.events = events;
+        this.messages = messages;
+        this.availability = availability;
     }
 
     @Transactional(readOnly = true)
     ProductDetail get(UUID id) {
-        return ProductDetail.from(load(id));
+        return describe(load(id));
     }
 
     @Transactional
@@ -39,7 +43,8 @@ class ProductService {
         products.saveAndFlush(product);
         audit.record(actorId, "PRODUCT_CREATED", product.getId(),
                 Map.of("status", product.getStatus(), "prices", product.pricesBySku()));
-        return ProductDetail.from(product);
+        messages.created(product);
+        return describe(product);
     }
 
     @Transactional
@@ -54,12 +59,12 @@ class ProductService {
         }
         Map<String, Object> before = Map.of("status", product.getStatus(), "prices", product.pricesBySku());
         apply(product, request);
-        // Flushes now, so that the response carries the new version.
+        // Flushes now, so that the response and the event carry the new version.
         products.saveAndFlush(product);
         audit.record(actorId, "PRODUCT_UPDATED", id, Map.of("before", before,
                 "after", Map.of("status", product.getStatus(), "prices", product.pricesBySku())));
-        events.publishEvent(new ProductChanged(id));
-        return ProductDetail.from(product);
+        announceChange(product);
+        return describe(product);
     }
 
     /** Products are never deleted, because past orders refer to them. Repeating the call changes nothing. */
@@ -70,8 +75,18 @@ class ProductService {
             return;
         }
         product.changeStatus(ProductStatus.ARCHIVED);
+        products.saveAndFlush(product);
         audit.record(actorId, "PRODUCT_ARCHIVED", id, Map.of());
-        events.publishEvent(new ProductChanged(id));
+        announceChange(product);
+    }
+
+    private void announceChange(Product product) {
+        events.publishEvent(new ProductChanged(product.getId()));
+        messages.updated(product);
+    }
+
+    private ProductDetail describe(Product product) {
+        return ProductDetail.from(product, availability.of(product.pricesBySku().keySet()));
     }
 
     private void apply(Product product, ProductRequest request) {

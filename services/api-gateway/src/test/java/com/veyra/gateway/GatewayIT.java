@@ -40,6 +40,7 @@ class GatewayIT {
         TestIdentity.register(registry);
         registry.add("veyra.services.identity", GatewayIT::backendUrl);
         registry.add("veyra.services.inventory", GatewayIT::backendUrl);
+        registry.add("veyra.services.order", GatewayIT::backendUrl);
         // Nothing listens here.
         registry.add("veyra.services.catalog", () -> "http://localhost:1");
     }

@@ -93,7 +93,7 @@ flowchart LR
 
 The rule for choosing: use HTTP only if the caller cannot continue without the answer. That leaves three kinds of internal HTTP call, all of them reads. (Services also fetch Identity's public signing keys, which they cache.) Every state change between services goes through Kafka, so a service that is down delays work instead of losing it.
 
-If Catalog or Cart is down, checkout returns `503` before anything is written, and the customer can safely retry. Calls have a 2 second timeout, one retry if the connection is refused, and a circuit breaker. `CatalogClient` in the Cart Service already works this way: after half of at least 10 calls fail, it stops calling Catalog for 10 seconds and answers `503` at once.
+If Catalog or Cart is down, checkout returns `503` before anything is written, and the customer can safely retry. Calls have a 2 second timeout, one retry if the connection is refused, and a circuit breaker. `InternalClient` in `platform-common` implements this for Cart and Order: after half of at least 10 calls fail, it stops calling the service for 10 seconds and answers `503` at once.
 
 ### Checkout prices
 
@@ -138,17 +138,18 @@ Application services use Spring Boot 4.1 and Java 25; see [ADR 0011](adr/0011-sp
 | Tomcat | 11.0.29 | Overrides 11.0.27 from Boot 4.1.3, which has two critical vulnerabilities |
 | BouncyCastle | 1.87 | Needed for Argon2 password hashing |
 | Resilience4j | 2.3.0 | Circuit breaker; version managed by Spring Cloud |
+| lz4-java, snappy-java | 1.11.4, 1.1.10.9 | Override the versions that kafka-clients 4.2.2 brings, which have high vulnerabilities |
 
-Every servlet service uses `platform-common` for errors, correlation IDs, token checks and audit records. The gateway is reactive and does not.
+Every servlet service uses `platform-common` for errors, correlation IDs, token checks and audit records. The gateway is reactive and does not. Services that use Kafka add `platform-messaging` for the outbox, deduplication and dead letters.
 
 ## Risks
 
 | Risk | Consequence | Mitigation |
 |---|---|---|
 | Free support for Spring Boot 4.1 ends on 2027-07-31 | Known vulnerabilities would stay open | Plan the move to a later 4.x release before then ([ADR 0011](adr/0011-spring-boot-version.md)) |
-| Ten JVMs plus Kafka on one laptop | The full stack may exceed the memory WSL 2 gets by default, which is half of the machine | Memory limits on every container. Measured in Phase 3: 2.5 GiB for the infrastructure and five services, about 280 MiB per service. Ten services would need roughly 3.9 GiB |
+| Ten JVMs plus Kafka on one laptop | The full stack may exceed the memory WSL 2 gets by default, which is half of the machine | Memory limits on every container. Measured in Phase 4: 3 GiB for the infrastructure and six services |
 | A popular SKU is one database row | Reservations for it are serialised | Accepted. [inventory-concurrency.md](inventory-concurrency.md#throughput-limit) describes the next step |
-| A stuck saga | Stock or money stays held | Deadlines on every waiting step, a metric on overdue sagas, and an operator action |
+| A stuck saga | Stock or money stays held | Deadlines on every waiting step, an alert for orders that need attention, and an operator action |
 | Single local Kafka broker | No tolerance for broker loss | Development only. Production uses three brokers; see [deployment.md](deployment.md) |
 | Repeated infrastructure code (outbox, deduplication) in many services | Drift and repeated bugs | One small shared library containing only technical code, never domain types |
 | Scope: ten services and two frontends | An unfinished platform | Each phase ends in something that works; later phases do not start early |

@@ -38,7 +38,7 @@ class StubCatalog {
                     .map(sku -> """
                             {"sku": "%s", "variantName": "Black", "productId": "0197a1c0-0000-7000-8000-00000000a001",
                              "productName": "Mug", "price": {"amountMinor": %d, "currency": "%s"}, "imageUrl": null,
-                             "futureField": true}
+                             "stock": "LOW_STOCK", "futureField": true}
                             """.formatted(sku, prices.get(sku).amountMinor(), prices.get(sku).currency()))
                     .collect(Collectors.joining(",", "[", "]"))
                     .getBytes(StandardCharsets.UTF_8);

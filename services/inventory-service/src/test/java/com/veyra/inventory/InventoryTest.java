@@ -20,7 +20,9 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.flyway.locations=classpath:db/migration,classpath:db/seed",
         "spring.datasource.hikari.maximum-pool-size=40",
-        "veyra.inventory.expiry-interval=PT1H"})
+        "veyra.inventory.expiry-interval=PT1H",
+        "veyra.outbox.interval=50ms",
+        "veyra.messaging.retry-interval=10ms"})
 public abstract class InventoryTest {
 
     @Autowired
@@ -29,6 +31,7 @@ public abstract class InventoryTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         TestContainers.postgres(registry);
+        TestContainers.kafka(registry);
         TestIdentity.register(registry);
     }
 

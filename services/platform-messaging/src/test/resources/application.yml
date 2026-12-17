@@ -1,0 +1,9 @@
+spring:
+  config:
+    import: classpath:veyra-messaging.yml
+  sql:
+    init:
+      mode: always
+  kafka:
+    consumer:
+      group-id: cart

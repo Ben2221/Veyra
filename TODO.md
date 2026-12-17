@@ -32,18 +32,19 @@ Each phase is verified and reviewed before the next one starts.
 - [x] Stock, adjustments, transfers and movement ledger
 - [x] Reservations, warehouse allocation and expiry
 - [x] Test with 100 concurrent buyers and 10 units; record the results
-- [ ] Review and approve Phase 3
+- [x] Review and approve Phase 3
 
 ## Phase 4: Order management
 
-- [ ] Orders, state machine and status history
-- [ ] Idempotent order creation
-- [ ] Transactional outbox, consumer deduplication and dead letter topics
-- [ ] Publish `ProductCreated` and `ProductUpdated` from Catalog
-- [ ] Connect reservations to Kafka commands, and publish `StockLevelChanged`
-- [ ] Delete the cart when its order is confirmed
-- [ ] Reservation step of the saga
-- [ ] Catalogue availability from stock events
+- [x] Orders, state machine and status history
+- [x] Idempotent order creation
+- [x] Transactional outbox, consumer deduplication and dead letter topics
+- [x] Publish `ProductCreated` and `ProductUpdated` from Catalog
+- [x] Connect reservations to Kafka commands, and publish `StockLevelChanged`
+- [x] Delete the cart when its order is confirmed
+- [x] Reservation step of the saga
+- [x] Catalogue availability from stock events
+- [ ] Review and approve Phase 4
 
 ## Phase 5: Payments and distributed transactions
 

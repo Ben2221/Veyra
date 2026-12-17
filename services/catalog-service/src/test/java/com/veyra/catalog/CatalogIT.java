@@ -2,6 +2,7 @@ package com.veyra.catalog;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
@@ -11,10 +12,13 @@ import static org.hamcrest.Matchers.not;
 
 import com.veyra.test.TestContainers;
 import com.veyra.test.TestIdentity;
+import com.veyra.test.TestKafka;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,7 +33,9 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /** Runs against the development seed data, so the seed script is tested too. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "spring.flyway.locations=classpath:db/migration,classpath:db/seed")
+        properties = {
+        "spring.flyway.locations=classpath:db/migration,classpath:db/seed", "veyra.outbox.interval=50ms",
+        "veyra.messaging.retry-interval=10ms"})
 class CatalogIT {
 
     private static final String KITCHEN = "0197a1c0-0000-7000-8000-00000000c001";
@@ -50,6 +56,7 @@ class CatalogIT {
     static void properties(DynamicPropertyRegistry registry) {
         TestContainers.postgres(registry);
         TestContainers.redis(registry);
+        TestContainers.kafka(registry);
         TestIdentity.register(registry);
     }
 
@@ -155,7 +162,7 @@ class CatalogIT {
         Response created = create(product(null, sku, "ACTIVE", 1000));
         String id = created.path("id");
         assertPrice(id, 1000);
-        assertThat(redis.hasKey("catalog:product:v1:" + id)).isTrue();
+        assertThat(redis.hasKey("catalog:product:v2:" + id)).isTrue();
 
         update(id, product(version(created), sku, "ACTIVE", 1250)).then().statusCode(200);
 
@@ -238,6 +245,75 @@ class CatalogIT {
 
         admin().when().delete("/api/v1/admin/categories/" + KITCHEN).then().statusCode(409)
                 .body("code", equalTo("CATEGORY_IN_USE"));
+    }
+
+    @Test
+    void announcesEveryChangeWithTheFullState() {
+        String sku = newSku();
+        Response created = create(product(null, sku, "ACTIVE", 1000));
+        String id = created.path("id");
+        update(id, product(version(created), sku, "ACTIVE", 1250)).then().statusCode(200);
+        admin().when().delete("/api/v1/admin/products/" + id).then().statusCode(204);
+        // Changes nothing, so it must not be announced.
+        admin().when().delete("/api/v1/admin/products/" + id).then().statusCode(204);
+
+        await().atMost(Duration.ofSeconds(30)).until(() ->
+                TestKafka.values("veyra.catalog.events", id).size() == 3);
+        List<JsonPath> events = TestKafka.values("veyra.catalog.events", id).stream().map(JsonPath::from).toList();
+        assertThat(events).extracting(event -> event.getString("eventType"))
+                .containsExactly("ProductCreated", "ProductUpdated", "ProductUpdated");
+        assertThat(events).extracting(event -> event.getInt("payload.version")).containsExactly(0, 1, 2);
+        assertThat(events).extracting(event -> event.getString("payload.status"))
+                .containsExactly("ACTIVE", "ACTIVE", "ARCHIVED");
+        assertThat(events).extracting(event -> event.getInt("payload.variants[0].price.amountMinor"))
+                .containsExactly(1000, 1250, 1250);
+    }
+
+    @Test
+    void showsWhetherAProductIsInStock() {
+        String sku = newSku();
+        String id = create(product(null, sku, "ACTIVE", 1000)).path("id");
+        assertStock(id, "OUT_OF_STOCK");
+        given().queryParam("q", sku).when().get("/api/v1/products/search")
+                .then().body("items[0].inStock", equalTo(false));
+
+        UUID east = UUID.randomUUID();
+        UUID west = UUID.randomUUID();
+        // Not the sum: an order for 7 units could not be filled by one warehouse.
+        stockLevel(east, sku, 4, 1);
+        stockLevel(west, sku, 3, 1);
+        awaitStock(id, "LOW_STOCK");
+        stockLevel(east, sku, 20, 3);
+        awaitStock(id, "IN_STOCK");
+
+        // Arrives late, so it is older than what is known.
+        stockLevel(east, sku, 0, 2);
+        stockLevel(west, sku, 2, 2);
+        await().atMost(Duration.ofSeconds(30)).until(() -> jdbc.sql(
+                "select available from availability_ref where warehouse_id = :west and sku = :sku")
+                .param("west", west).param("sku", sku).query(Integer.class).single() == 2);
+        assertStock(id, "IN_STOCK");
+        given().queryParam("sku", sku).when().get("/api/v1/variants").then().body("[0].stock", equalTo("IN_STOCK"));
+        given().queryParam("q", sku).when().get("/api/v1/products/search")
+                .then().body("items[0].inStock", equalTo(true));
+    }
+
+    private static void stockLevel(UUID warehouse, String sku, int available, int version) {
+        TestKafka.send("veyra.inventory.stock.events", sku, """
+                {"eventId": "%1$s", "eventType": "StockLevelChanged", "eventVersion": 1, "aggregateId": "%1$s",
+                 "occurredAt": "2026-12-17T10:00:00Z", "correlationId": "%1$s", "causationId": null,
+                 "payload": {"stockItemId": "%1$s", "sku": "%2$s", "warehouseId": "%3$s", "onHand": %4$d,
+                             "reserved": 0, "available": %4$d, "stockVersion": %5$d}}
+                """.formatted(UUID.randomUUID(), sku, warehouse, available, version));
+    }
+
+    private static void awaitStock(String id, String status) {
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertStock(id, status));
+    }
+
+    private static void assertStock(String id, String status) {
+        given().when().get("/api/v1/products/" + id).then().statusCode(200)
+                .body("variants[0].stock", equalTo(status));
     }
 
     private RequestSpecification admin() {
