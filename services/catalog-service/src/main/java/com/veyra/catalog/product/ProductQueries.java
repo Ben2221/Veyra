@@ -92,4 +92,24 @@ class ProductQueries {
                 .list();
         return PageResponse.of(items, page, size, total);
     }
+
+    /** Current offers for the given SKUs, leaving out those that are not for sale. */
+    List<VariantOffer> findOffers(List<String> skus) {
+        return jdbc.sql("""
+                select v.sku, v.name as variant_name, v.price_minor, p.id, p.name, p.currency,
+                       (select i.url from product_images i where i.product_id = p.id and i.position = 0) as image_url
+                from product_variants v join products p on p.id = v.product_id
+                where v.sku in (:skus) and p.status = 'ACTIVE'
+                order by v.sku
+                """)
+                .param("skus", skus)
+                .query((row, number) -> new VariantOffer(
+                        row.getString("sku"),
+                        row.getString("variant_name"),
+                        row.getObject("id", UUID.class),
+                        row.getString("name"),
+                        new Money(row.getLong("price_minor"), row.getString("currency")),
+                        row.getString("image_url")))
+                .list();
+    }
 }
