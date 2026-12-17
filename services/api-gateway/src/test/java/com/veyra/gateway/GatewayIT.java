@@ -39,6 +39,7 @@ class GatewayIT {
         TestContainers.redis(registry);
         TestIdentity.register(registry);
         registry.add("veyra.services.identity", GatewayIT::backendUrl);
+        registry.add("veyra.services.inventory", GatewayIT::backendUrl);
         // Nothing listens here.
         registry.add("veyra.services.catalog", () -> "http://localhost:1");
     }
@@ -90,6 +91,15 @@ class GatewayIT {
         given().auth().oauth2(TestIdentity.token(UUID.randomUUID(), "ADMIN"))
                 .when().get("/api/v1/admin/customers")
                 .then().statusCode(200);
+    }
+
+    @Test
+    void warehouseManagersReachInventoryButNoOtherAdminPath() {
+        String manager = TestIdentity.token(UUID.randomUUID(), "WAREHOUSE_MANAGER");
+        given().auth().oauth2(manager).when().get("/api/v1/admin/inventory/transfers").then().statusCode(200);
+        given().auth().oauth2(manager).when().get("/api/v1/admin/customers").then().statusCode(403);
+        given().auth().oauth2(TestIdentity.token(UUID.randomUUID(), "CUSTOMER"))
+                .when().get("/api/v1/admin/inventory/transfers").then().statusCode(403);
     }
 
     @Test
