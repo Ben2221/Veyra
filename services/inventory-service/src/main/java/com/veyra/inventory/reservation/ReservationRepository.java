@@ -3,6 +3,7 @@ package com.veyra.inventory.reservation;
 import com.veyra.inventory.reservation.Reservation.Line;
 import com.veyra.inventory.reservation.Reservation.Status;
 import com.veyra.platform.Ids;
+import com.veyra.platform.messaging.Correlation;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -39,19 +40,21 @@ class ReservationRepository {
     }
 
     Reservation insertHeld(UUID id, UUID orderId, UUID warehouseId, List<Line> lines, Duration lifetime) {
+        UUID correlationId = Correlation.current();
         OffsetDateTime expiresAt = jdbc.sql("""
-                insert into reservations (id, order_id, warehouse_id, status, expires_at)
-                values (:id, :orderId, :warehouseId, 'HELD', now() + make_interval(secs => :seconds))
+                insert into reservations (id, order_id, warehouse_id, status, expires_at, correlation_id)
+                values (:id, :orderId, :warehouseId, 'HELD', now() + make_interval(secs => :seconds), :correlationId)
                 returning expires_at
                 """)
                 .param("id", id).param("orderId", orderId).param("warehouseId", warehouseId)
-                .param("seconds", (double) lifetime.toSeconds())
+                .param("seconds", (double) lifetime.toSeconds()).param("correlationId", correlationId)
                 .query(OffsetDateTime.class).single();
         for (Line line : lines) {
             jdbc.sql("insert into reservation_lines (reservation_id, sku, quantity) values (:id, :sku, :quantity)")
                     .param("id", id).param("sku", line.sku()).param("quantity", line.quantity()).update();
         }
-        return new Reservation(id, orderId, warehouseId, Status.HELD, expiresAt.toInstant(), lines);
+        return new Reservation(id, orderId, warehouseId, Status.HELD, expiresAt.toInstant(), correlationId,
+                lines);
     }
 
     /** Remembers that the order must never be reserved. */
@@ -122,7 +125,8 @@ class ReservationRepository {
         OffsetDateTime expiresAt = row.getObject("expires_at", OffsetDateTime.class);
         return new Reservation(row.getObject("id", UUID.class), row.getObject("order_id", UUID.class),
                 row.getObject("warehouse_id", UUID.class), Status.valueOf(row.getString("status")),
-                expiresAt == null ? null : expiresAt.toInstant(), List.of());
+                expiresAt == null ? null : expiresAt.toInstant(), row.getObject("correlation_id", UUID.class),
+                List.of());
     }
 
     private Reservation withLines(Reservation reservation) {
@@ -133,6 +137,6 @@ class ReservationRepository {
                 .param("id", reservation.id())
                 .query((row, number) -> new Line(row.getString("sku"), row.getInt("quantity"))).list();
         return new Reservation(reservation.id(), reservation.orderId(), reservation.warehouseId(),
-                reservation.status(), reservation.expiresAt(), lines);
+                reservation.status(), reservation.expiresAt(), reservation.correlationId(), lines);
     }
 }

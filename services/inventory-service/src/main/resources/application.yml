@@ -5,13 +5,17 @@ spring:
   application:
     name: inventory-service
   config:
-    import: classpath:veyra-defaults.yml
+    import: classpath:veyra-defaults.yml,classpath:veyra-messaging.yml
   datasource:
     url: jdbc:postgresql://localhost:5433/veyra_inventory
     username: veyra_inventory
     hikari:
       data-source-properties:
         logServerErrorDetail: false
+  kafka:
+    consumer:
+      # Also part of the names of the dead letter topics.
+      group-id: inventory
   security:
     oauth2:
       resourceserver:

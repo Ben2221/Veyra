@@ -15,7 +15,7 @@
   <dependencies>
     <dependency>
       <groupId>com.veyra</groupId>
-      <artifactId>platform-common</artifactId>
+      <artifactId>platform-messaging</artifactId>
     </dependency>
     <!-- JDBC without JPA: the correctness of this service lies in its SQL statements. -->
     <dependency>

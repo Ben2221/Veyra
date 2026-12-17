@@ -23,8 +23,17 @@ with seed as (
     insert into stock_items (id, warehouse_id, sku, on_hand, reserved, version)
     select item_id, warehouse_id, sku, on_hand, 0, 0 from seed
     on conflict do nothing
-    returning id, on_hand
+    returning id, warehouse_id, sku, on_hand, gen_random_uuid() as event_id
+), announced as (
+    insert into outbox_messages (event_id, topic, partition_key, envelope)
+    select event_id, 'veyra.inventory.stock.events', sku, jsonb_build_object(
+        'eventId', event_id, 'eventType', 'StockLevelChanged', 'eventVersion', 1, 'aggregateId', id,
+        'occurredAt', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'correlationId', gen_random_uuid(), 'causationId', null,
+        'payload', jsonb_build_object('stockItemId', id, 'sku', sku, 'warehouseId', warehouse_id, 'onHand', on_hand,
+            'reserved', 0, 'available', on_hand, 'stockVersion', 0))
+    from items
 )
--- Only items added now get a movement, so running the script again keeps the ledger correct.
+-- Only items added now get a movement and an event, so running the script again keeps the ledger correct.
 insert into stock_movements (id, stock_item_id, type, on_hand_delta, reserved_delta, reference_id, reason)
 select gen_random_uuid(), id, 'ADJUSTMENT', on_hand, 0, id, 'RECEIVED' from items;

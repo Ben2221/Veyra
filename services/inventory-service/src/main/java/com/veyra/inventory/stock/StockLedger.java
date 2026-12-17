@@ -1,6 +1,7 @@
 package com.veyra.inventory.stock;
 
 import com.veyra.platform.Ids;
+import com.veyra.platform.messaging.Outbox;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -8,14 +9,24 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The only code that changes stock quantities. Every change also writes the movement that explains it. */
+/**
+ * The only code that changes stock quantities. Every change also writes the movement that explains
+ * it and announces the new level.
+ */
 @Repository
 public class StockLedger {
 
-    private final JdbcClient jdbc;
+    /** Contract: contracts/messages/inventory. Consumers keep the level with the highest version. */
+    record StockLevelChanged(UUID stockItemId, String sku, UUID warehouseId, int onHand, int reserved, int available,
+            long stockVersion) {
+    }
 
-    StockLedger(JdbcClient jdbc) {
+    private final JdbcClient jdbc;
+    private final Outbox outbox;
+
+    StockLedger(JdbcClient jdbc, Outbox outbox) {
         this.jdbc = jdbc;
+        this.outbox = outbox;
     }
 
     /**
@@ -47,7 +58,17 @@ public class StockLedger {
                 .param("warehouseId", warehouseId)
                 .param("sku", sku)
                 .query(StockLevel::from).optional();
-        changed.ifPresent(level -> jdbc.sql("""
+        changed.ifPresent(level -> {
+            record(level, onHandDelta, reservedDelta, movement);
+            outbox.publish("veyra.inventory.stock.events", level.sku(), level.id(), "StockLevelChanged", 1,
+                    new StockLevelChanged(level.id(), level.sku(), level.warehouseId(), level.onHand(),
+                            level.reserved(), level.available(), level.version()));
+        });
+        return changed;
+    }
+
+    private void record(StockLevel level, int onHandDelta, int reservedDelta, Movement movement) {
+        jdbc.sql("""
                 insert into stock_movements
                     (id, stock_item_id, type, on_hand_delta, reserved_delta, reference_id, actor_id, reason)
                 values (:id, :stockItemId, :type, :onHandDelta, :reservedDelta, :referenceId, :actorId, :reason)
@@ -60,8 +81,7 @@ public class StockLedger {
                 .param("referenceId", movement.referenceId())
                 .param("actorId", movement.actorId())
                 .param("reason", movement.reason())
-                .update());
-        return changed;
+                .update();
     }
 
     /** Makes sure the item exists, with no stock if it is new. */

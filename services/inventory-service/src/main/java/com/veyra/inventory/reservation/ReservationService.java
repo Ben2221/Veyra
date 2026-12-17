@@ -6,6 +6,8 @@ import com.veyra.inventory.reservation.Reservation.Status;
 import com.veyra.inventory.stock.Movement;
 import com.veyra.inventory.stock.StockLedger;
 import com.veyra.platform.Ids;
+import com.veyra.platform.messaging.Correlation;
+import com.veyra.platform.messaging.UnprocessableMessageException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -33,16 +35,18 @@ public class ReservationService {
     private final StockLedger ledger;
     private final AllocationStrategy strategy;
     private final TransactionLock locks;
+    private final ReservationEvents events;
     private final TransactionTemplate savepoint;
     private final Duration lifetime;
 
     ReservationService(ReservationRepository reservations, StockLedger ledger, AllocationStrategy strategy,
-            TransactionLock locks, PlatformTransactionManager transactions,
+            TransactionLock locks, ReservationEvents events, PlatformTransactionManager transactions,
             @Value("${veyra.inventory.reservation-lifetime}") Duration lifetime) {
         this.reservations = reservations;
         this.ledger = ledger;
         this.strategy = strategy;
         this.locks = locks;
+        this.events = events;
         this.savepoint = new TransactionTemplate(transactions);
         this.savepoint.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
         this.lifetime = lifetime;
@@ -89,14 +93,18 @@ public class ReservationService {
         };
     }
 
-    /** Returns the stock. An order that was never reserved is remembered, so that a late reserve is refused. */
+    /**
+     * Returns the stock. An order that was never reserved is remembered, so that a late reserve is refused.
+     *
+     * @return the ID of the reservation, or empty if there never was one
+     */
     @Transactional
-    public void release(UUID orderId) {
+    public Optional<UUID> release(UUID orderId) {
         locks.acquire(orderId);
         Optional<Reservation> existing = reservations.findForUpdate(orderId);
         if (existing.isEmpty()) {
             reservations.insertReleased(orderId);
-            return;
+            return Optional.empty();
         }
         Reservation reservation = existing.get();
         switch (reservation.status()) {
@@ -104,8 +112,10 @@ public class ReservationService {
             // Its stock was given back when it expired.
             case EXPIRED -> reservations.update(reservation.id(), Status.RELEASED, reservation.warehouseId());
             case RELEASED -> { }
-            case FULFILLED -> throw new IllegalStateException("Order " + orderId + " has already left the warehouse");
+            case FULFILLED -> throw new UnprocessableMessageException(
+                    "Order " + orderId + " has already left the warehouse");
         }
+        return reservation.warehouseId() == null ? Optional.empty() : Optional.of(reservation.id());
     }
 
     /** The goods left the warehouse: they are no longer on hand, and no longer reserved. */
@@ -116,7 +126,7 @@ public class ReservationService {
             return;
         }
         if (reservation.status() != Status.COMMITTED) {
-            throw new IllegalStateException("Order " + orderId + " cannot ship while " + reservation.status());
+            throw new UnprocessableMessageException("Order " + orderId + " cannot ship while " + reservation.status());
         }
         for (Line line : reservation.lines()) {
             change(reservation, line, -line.quantity(), Movement.Type.FULFILLED);
@@ -132,7 +142,10 @@ public class ReservationService {
     @Transactional
     public boolean expireNext() {
         Optional<Reservation> overdue = reservations.findOverdueForUpdate();
-        overdue.ifPresent(reservation -> giveBack(reservation, Status.EXPIRED, Movement.Type.EXPIRED));
+        overdue.ifPresent(reservation -> Correlation.with(reservation.correlationId(), () -> {
+            giveBack(reservation, Status.EXPIRED, Movement.Type.EXPIRED);
+            events.released(reservation.orderId(), reservation.id(), "EXPIRED");
+        }));
         return overdue.isPresent();
     }
 
@@ -182,7 +195,7 @@ public class ReservationService {
     private Reservation load(UUID orderId) {
         locks.acquire(orderId);
         return reservations.findForUpdate(orderId)
-                .orElseThrow(() -> new IllegalStateException("Order " + orderId + " has no reservation"));
+                .orElseThrow(() -> new UnprocessableMessageException("Order " + orderId + " has no reservation"));
     }
 
     /** Every SKU may be available, but not at the same warehouse. Then all of them are reported. */
