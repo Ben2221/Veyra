@@ -1,0 +1,23 @@
+server:
+  port: 8089
+
+spring:
+  application:
+    name: analytics-service
+  config:
+    import: classpath:veyra-defaults.yml,classpath:veyra-messaging.yml
+  datasource:
+    url: jdbc:postgresql://localhost:5433/veyra_analytics
+    username: veyra_analytics
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
+  kafka:
+    consumer:
+      # Also part of the names of the dead letter topics.
+      group-id: analytics
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/.well-known/jwks.json
