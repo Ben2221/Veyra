@@ -2,6 +2,6 @@ package com.veyra.catalog.product;
 
 import java.util.UUID;
 
-/** Published inside this service only. The Kafka events of the catalogue arrive with the outbox in Phase 4. */
+/** Something that a product page shows has changed. Published inside this service only; see ProductEvents for Kafka. */
 public record ProductChanged(UUID productId) {
 }
