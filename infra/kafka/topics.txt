@@ -19,3 +19,17 @@ veyra.inventory.events.order.dlt          1           1209600000
 veyra.inventory.stock.events.catalog.dlt  1           1209600000
 veyra.payment.commands.payment.dlt        1           1209600000
 veyra.payment.events.order.dlt            1           1209600000
+veyra.fulfillment.commands.fulfillment.dlt          1           1209600000
+veyra.fulfillment.events.order.dlt                  1           1209600000
+veyra.fulfillment.events.inventory.dlt              1           1209600000
+veyra.fulfillment.events.notification.dlt           1           1209600000
+veyra.fulfillment.events.analytics.dlt              1           1209600000
+veyra.fulfillment.warehouse.events.inventory.dlt    1           1209600000
+veyra.fulfillment.warehouse.events.analytics.dlt    1           1209600000
+veyra.order.events.notification.dlt                 1           1209600000
+veyra.order.events.analytics.dlt                    1           1209600000
+veyra.payment.events.notification.dlt               1           1209600000
+veyra.payment.events.analytics.dlt                  1           1209600000
+veyra.catalog.events.analytics.dlt                  1           1209600000
+veyra.inventory.events.analytics.dlt                1           1209600000
+veyra.inventory.stock.events.analytics.dlt          1           1209600000
