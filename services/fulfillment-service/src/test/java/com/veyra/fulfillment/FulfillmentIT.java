@@ -150,23 +150,24 @@ class FulfillmentIT {
     void shippingWhileTheCustomerCancelsHasOneOutcome() throws Exception {
         int shipped = 0;
         int rounds = 30;
+        // Moves towards the moment at which both arrive together, wherever that is on this machine.
+        long headStart = 0;
         for (int round = 0; round < rounds; round++) {
             UUID raced = UUID.randomUUID();
             String id = packedOrder(raced);
             int status;
             try (var thread = Executors.newSingleThreadExecutor()) {
                 CountDownLatch start = new CountDownLatch(1);
-                int delay = round;
                 var shipment = thread.submit(() -> {
                     start.await();
-                    // The command needs a moment to arrive, so different delays let either side win.
-                    Thread.sleep(delay);
                     return ship(id, "T-" + raced).statusCode();
                 });
                 start.countDown();
+                Thread.sleep(headStart);
                 cancel(raced);
                 status = shipment.get();
             }
+            headStart = Math.max(0, headStart + (status == 200 ? -3 : 3));
             assertThat(status).isIn(200, 409);
             if (status == 200) {
                 shipped++;
@@ -176,6 +177,8 @@ class FulfillmentIT {
             }
         }
         System.out.println("Race between shipping and cancelling: " + shipped + " of " + rounds + " shipped");
+        // Otherwise there was no race, and the test would prove nothing.
+        assertThat(shipped).isBetween(1, rounds - 1);
     }
 
     /** Possible only if messages are replayed out of order. */
