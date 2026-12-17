@@ -20,11 +20,13 @@
   <modules>
     <module>platform-common</module>
     <module>platform-test</module>
+    <module>platform-messaging</module>
     <module>api-gateway</module>
     <module>identity-service</module>
     <module>catalog-service</module>
     <module>cart-service</module>
     <module>inventory-service</module>
+    <module>order-service</module>
   </modules>
 
   <properties>
@@ -57,6 +59,11 @@
       <dependency>
         <groupId>com.veyra</groupId>
         <artifactId>platform-test</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.veyra</groupId>
+        <artifactId>platform-messaging</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

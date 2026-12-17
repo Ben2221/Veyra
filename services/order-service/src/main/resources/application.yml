@@ -1,0 +1,39 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: order-service
+  config:
+    import: classpath:veyra-defaults.yml,classpath:veyra-messaging.yml
+  datasource:
+    url: jdbc:postgresql://localhost:5433/veyra_order
+    username: veyra_order
+    hikari:
+      data-source-properties:
+        # Otherwise the driver writes rejected values, such as addresses, into the logs.
+        logServerErrorDetail: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    consumer:
+      # Also part of the names of the dead letter topics.
+      group-id: order
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/.well-known/jwks.json
+
+veyra:
+  services:
+    catalog: http://localhost:8082
+    cart: http://localhost:8083
+  order:
+    # How long the customer may take to pay. Must stay well below Inventory's reservation-lifetime.
+    payment-window: PT15M
+    # How long the saga waits for a reply before it sends the command again.
+    reply-timeout: PT60S
+    deadline-check-interval: PT5S
