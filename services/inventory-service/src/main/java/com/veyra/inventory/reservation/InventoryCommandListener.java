@@ -3,6 +3,7 @@ package com.veyra.inventory.reservation;
 import com.veyra.platform.messaging.Inbox;
 import com.veyra.platform.messaging.Message;
 import com.veyra.platform.messaging.MessageDispatcher;
+import com.veyra.platform.messaging.TopicListener;
 import com.veyra.platform.messaging.UnprocessableMessageException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -22,7 +23,9 @@ import org.springframework.stereotype.Component;
  * command are one transaction. A refusal is a normal reply and not an error.
  */
 @Component
-class InventoryCommandListener {
+class InventoryCommandListener implements TopicListener {
+
+    private static final String TOPIC = "veyra.inventory.commands";
 
     record Line(@NotBlank String sku, @Min(1) int quantity) {
     }
@@ -52,9 +55,15 @@ class InventoryCommandListener {
                 "ReleaseInventory", inbox.once(this::release));
     }
 
+    @Override
+    public String topic() {
+        return TOPIC;
+    }
+
     /** An unknown event can be ignored, but the sender of an unknown command waits for a reply. */
-    @KafkaListener(topics = "veyra.inventory.commands")
-    void receive(ConsumerRecord<String, String> record) {
+    @Override
+    @KafkaListener(topics = TOPIC)
+    public void receive(ConsumerRecord<String, String> record) {
         if (!dispatcher.dispatch(record, handlers)) {
             throw new UnprocessableMessageException("Unknown command");
         }

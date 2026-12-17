@@ -2,6 +2,7 @@ package com.veyra.cart;
 
 import com.veyra.platform.messaging.Message;
 import com.veyra.platform.messaging.MessageDispatcher;
+import com.veyra.platform.messaging.TopicListener;
 import jakarta.validation.constraints.NotNull;
 import java.util.Map;
 import java.util.UUID;
@@ -15,7 +16,9 @@ import org.springframework.stereotype.Component;
  * the customer still has it. Needs no deduplication, because a cart ID is never used again.
  */
 @Component
-class OrderEventListener {
+class OrderEventListener implements TopicListener {
+
+    private static final String TOPIC = "veyra.order.events";
 
     record OrderConfirmed(@NotNull UUID customerId, @NotNull UUID cartId) {
     }
@@ -29,8 +32,14 @@ class OrderEventListener {
         this.carts = carts;
     }
 
-    @KafkaListener(topics = "veyra.order.events")
-    void receive(ConsumerRecord<String, String> record) {
+    @Override
+    public String topic() {
+        return TOPIC;
+    }
+
+    @Override
+    @KafkaListener(topics = TOPIC)
+    public void receive(ConsumerRecord<String, String> record) {
         dispatcher.dispatch(record, handlers);
     }
 

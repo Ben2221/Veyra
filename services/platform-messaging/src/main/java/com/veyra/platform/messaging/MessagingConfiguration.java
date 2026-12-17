@@ -24,7 +24,7 @@ import org.springframework.util.backoff.ExponentialBackOff;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
-@Import(MessageDispatcher.class)
+@Import({MessageDispatcher.class, DeadLetters.class, DeadLetterController.class})
 public class MessagingConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(MessagingConfiguration.class);
