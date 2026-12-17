@@ -16,6 +16,7 @@ scrape_configs:
           - catalog-service:9000
           - cart-service:9000
           - inventory-service:9000
+          - order-service:9000
 
   - job_name: prometheus
     static_configs:

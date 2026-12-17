@@ -8,3 +8,36 @@ groups:
           severity: critical
         annotations:
           summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+
+  - name: messaging
+    rules:
+      - alert: OutboxDelayed
+        expr: veyra_outbox_oldest_seconds > 60
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} cannot send its messages to Kafka"
+      - alert: OutboxMessageParked
+        expr: veyra_outbox_parked > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} gave up on a message, which blocks later ones with the same key"
+      # A counter that appears with its first increment has no earlier value to compare with, so
+      # the services register it with 0 at startup.
+      - alert: DeadLetters
+        expr: increase(veyra_dead_letters_total[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} moved messages to a dead letter topic"
+
+  - name: orders
+    rules:
+      - alert: OrderNeedsAttention
+        expr: veyra_sagas_attention > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} order(s) got no reply from another service"

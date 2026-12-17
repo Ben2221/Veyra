@@ -36,12 +36,15 @@ services:
         condition: service_healthy
       inventory-service:
         condition: service_healthy
+      order-service:
+        condition: service_healthy
     environment:
       <<: *service-environment
       VEYRA_SERVICES_IDENTITY: http://identity-service:8081
       VEYRA_SERVICES_CATALOG: http://catalog-service:8082
       VEYRA_SERVICES_CART: http://cart-service:8083
       VEYRA_SERVICES_INVENTORY: http://inventory-service:8084
+      VEYRA_SERVICES_ORDER: http://order-service:8085
       SPRING_DATA_REDIS_HOST: redis-cache
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?run scripts/init-env.sh}
 
@@ -72,8 +75,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       <<: *service-environment
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_catalog
       SPRING_DATASOURCE_PASSWORD: ${CATALOG_DB_PASSWORD:?run scripts/init-env.sh}
       SPRING_DATA_REDIS_HOST: redis-cache
@@ -90,8 +96,11 @@ services:
     depends_on:
       redis-cart:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       <<: *service-environment
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
       VEYRA_SERVICES_CATALOG: http://catalog-service:8082
       SPRING_DATA_REDIS_HOST: redis-cart
       SPRING_DATA_REDIS_PORT: 6379
@@ -107,10 +116,34 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       <<: *service-environment
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_inventory
       SPRING_DATASOURCE_PASSWORD: ${INVENTORY_DB_PASSWORD:?run scripts/init-env.sh}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+
+  # Does not wait for the other services: orders stay readable without them, and commands wait in Kafka.
+  order-service:
+    <<: *service
+    image: veyra/order-service:local
+    build:
+      context: services
+      dockerfile: order-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *service-environment
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
+      VEYRA_SERVICES_CATALOG: http://catalog-service:8082
+      VEYRA_SERVICES_CART: http://cart-service:8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_order
+      SPRING_DATASOURCE_PASSWORD: ${ORDER_DB_PASSWORD:?run scripts/init-env.sh}
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
 
   postgres:
