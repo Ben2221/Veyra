@@ -42,7 +42,9 @@ Draft202012Validator.check_schema(envelope_schema)
 messages = load(MESSAGES / "registry.json")["messages"]
 catalogue = (ROOT / "docs" / "event-catalog.md").read_text(encoding="utf-8")
 topic_lines = (ROOT / "infra" / "kafka" / "topics.txt").read_text(encoding="utf-8").splitlines()
-topics = {line.split()[0] for line in topic_lines if line.strip() and not line.startswith("#")}
+declared = {line.split()[0] for line in topic_lines if line.strip() and not line.startswith("#")}
+dead_letter_topics = {topic for topic in declared if topic.endswith(".dlt")}
+topics = declared - dead_letter_topics
 
 identities = [(m["type"], m["version"]) for m in messages]
 if len(identities) != len(set(identities)):
@@ -80,6 +82,9 @@ for topic, keys in keys_by_topic.items():
         errors.append(f"{topic}: messages disagree on the partition key {sorted(keys)}")
 
 compare("topic missing from registry or topics.txt", set(keys_by_topic), topics)
+# A consumer needs its dead letter topic only from the phase that implements it.
+possible = {f"{m['topic']}.{consumer}.dlt" for m in messages for consumer in m["consumers"]}
+compare("dead letter topic without a registered consumer", dead_letter_topics - possible, set())
 compare(
     "schema missing from registry or disk",
     {m["schema"] for m in messages},

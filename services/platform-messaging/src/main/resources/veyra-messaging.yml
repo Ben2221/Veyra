@@ -1,0 +1,26 @@
+# Kafka settings shared by the services that import MessagingConfiguration.
+# Imported values win over the importing file, so nothing service-specific belongs here.
+spring:
+  kafka:
+    bootstrap-servers: localhost:29092
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        # The outbox keeps what cannot be sent, so waiting longer gains nothing.
+        max.block.ms: 5000
+        request.timeout.ms: 10000
+        delivery.timeout.ms: 15000
+    consumer:
+      auto-offset-reset: earliest
+    listener:
+      concurrency: 3
+      # Continues the trace from the traceparent header.
+      observation-enabled: true
+
+veyra:
+  outbox:
+    interval: 500ms
+  messaging:
+    # Doubles after each retry: 1, 2, 4, 8 and 16 seconds.
+    retry-interval: 1s

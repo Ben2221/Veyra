@@ -40,4 +40,8 @@ public final class TestContainers {
         registry.add("spring.data.redis.port", () -> Redis.INSTANCE.getMappedPort(6379));
         registry.add("spring.data.redis.password", () -> "");
     }
+
+    public static void kafka(DynamicPropertyRegistry registry) {
+        registry.add("spring.kafka.bootstrap-servers", TestKafka::bootstrapServers);
+    }
 }
