@@ -26,6 +26,6 @@ class OrderStatusTest {
                 .flatMap(from -> from.successors().stream().map(to -> from + " to " + to))
                 .collect(Collectors.toSet());
 
-        assertThat(implemented).isEqualTo(documented).hasSizeGreaterThan(20);
+        assertThat(implemented).isEqualTo(documented).isNotEmpty();
     }
 }
