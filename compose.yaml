@@ -32,10 +32,16 @@ services:
         condition: service_healthy
       catalog-service:
         condition: service_healthy
+      cart-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
     environment:
       <<: *service-environment
       VEYRA_SERVICES_IDENTITY: http://identity-service:8081
       VEYRA_SERVICES_CATALOG: http://catalog-service:8082
+      VEYRA_SERVICES_CART: http://cart-service:8083
+      VEYRA_SERVICES_INVENTORY: http://inventory-service:8084
       SPRING_DATA_REDIS_HOST: redis-cache
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?run scripts/init-env.sh}
 
@@ -72,6 +78,39 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${CATALOG_DB_PASSWORD:?run scripts/init-env.sh}
       SPRING_DATA_REDIS_HOST: redis-cache
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?run scripts/init-env.sh}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+
+  # Does not wait for Catalog: without it, carts cannot be priced but items can be removed.
+  cart-service:
+    <<: *service
+    image: veyra/cart-service:local
+    build:
+      context: services
+      dockerfile: cart-service/Dockerfile
+    depends_on:
+      redis-cart:
+        condition: service_healthy
+    environment:
+      <<: *service-environment
+      VEYRA_SERVICES_CATALOG: http://catalog-service:8082
+      SPRING_DATA_REDIS_HOST: redis-cart
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_CART_PASSWORD:?run scripts/init-env.sh}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+
+  inventory-service:
+    <<: *service
+    image: veyra/inventory-service:local
+    build:
+      context: services
+      dockerfile: inventory-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *service-environment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_inventory
+      SPRING_DATASOURCE_PASSWORD: ${INVENTORY_DB_PASSWORD:?run scripts/init-env.sh}
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
 
   postgres:

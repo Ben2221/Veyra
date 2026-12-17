@@ -2,7 +2,7 @@
 
 ## Development
 
-Requirements: Docker Engine with Compose v2, and Bash with `curl`. On Windows, use WSL 2 or Git Bash. The stack uses about 2.1 GB shortly after starting; the container limits add up to about 5.9 GB. The first start builds the services, which takes several minutes. Java and Maven are not needed for that.
+Requirements: Docker Engine with Compose v2, and Bash with `curl`. On Windows, use WSL 2 or Git Bash. The stack uses about 2.5 GiB shortly after starting; the container limits add up to about 6.9 GB. The first start builds the services, which takes several minutes. Java and Maven are not needed for that.
 
 ```bash
 scripts/init-env.sh        # creates .env with random secrets

@@ -1,6 +1,6 @@
 # Backend services
 
-The API Gateway, Identity and Catalog exist. The others follow in later phases. Responsibilities and ports are listed in [architecture.md](../docs/architecture.md#services).
+The API Gateway, Identity, Catalog, Cart and Inventory exist. The others follow in later phases. Responsibilities and ports are listed in [architecture.md](../docs/architecture.md#services).
 
 ## Layout
 
@@ -23,7 +23,7 @@ services/
 
 Run everything with `mvn verify` in this directory. That needs Java 25, Maven and Docker.
 
-Small services such as Identity and Catalog are organised by feature (`account`, `session`, `product`, `category`). Services with a larger domain use layers:
+The services so far are organised by feature (`account`, `session`, `product`, `stock`, `reservation`). Inventory uses plain SQL instead of JPA, because its correctness lies in single statements, locks and savepoints that must be visible. Services with a larger domain use layers:
 
 ```text
 order-service/

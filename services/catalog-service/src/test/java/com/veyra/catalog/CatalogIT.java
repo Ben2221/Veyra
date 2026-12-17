@@ -168,6 +168,24 @@ class CatalogIT {
     }
 
     @Test
+    void offersOnlyWhatIsForSaleAtTheCurrentPrice() {
+        String active = newSku();
+        String draft = newSku();
+        Response created = create(product(null, active, "ACTIVE", 1000));
+        create(product(null, draft, "DRAFT", 1000));
+        assertPrice(created.path("id"), 1000);
+        update(created.path("id"), product(version(created), active, "ACTIVE", 1250)).then().statusCode(200);
+
+        given().queryParam("sku", active, draft, "NO-SUCH-SKU").when().get("/api/v1/variants")
+                .then().statusCode(200)
+                .body("sku", contains(active))
+                .body("[0].productName", equalTo("Test product"))
+                .body("[0].price.amountMinor", equalTo(1250))
+                .body("[0].imageUrl", equalTo("/images/test.jpg"));
+        given().when().get("/api/v1/variants").then().statusCode(400);
+    }
+
+    @Test
     void aStaleUpdateIsRejected() {
         String sku = newSku();
         Response created = create(product(null, sku, "ACTIVE", 1000));

@@ -1,6 +1,6 @@
 # Security
 
-**Status:** authentication, authorization and audit are implemented in Identity, Catalog and the gateway. Rules about carts, orders, payments and warehouses are design.
+**Status:** authentication, authorization and audit are implemented in the gateway, Identity, Catalog, Cart and Inventory. Rules about orders, payments and fulfillment are design.
 
 ## Authentication
 
@@ -47,7 +47,7 @@ If Redis is down, general rate limiting lets requests through, because it protec
 
 Role changes, price changes, stock adjustments, refunds, warehouse changes and operator recovery actions are recorded with the actor, time, target, and old and new values. The application role will be able to insert and read these rows, but not change or delete them. That requires migrations to run under a separate role, because a table's owner can always change it.
 
-Identity records role and password changes, and Catalog records every change with old and new prices. The restriction of the database role is planned for Phase 8.
+Identity records role and password changes, Catalog records every change with old and new prices, and Inventory records adjustments and transfers. The restriction of the database role is planned for Phase 8.
 
 ## Infrastructure
 

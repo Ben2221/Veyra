@@ -22,6 +22,10 @@ services:
     <<: *hardening
   catalog-service:
     <<: *hardening
+  cart-service:
+    <<: *hardening
+  inventory-service:
+    <<: *hardening
   postgres:
     <<: *hardening
   redis-cache:

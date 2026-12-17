@@ -1,31 +1,37 @@
 # Project status
 
-**Updated:** 2026-12-16
-**Phase:** 2 of 8, identity and product catalogue
+**Updated:** 2026-12-17
+**Phase:** 3 of 8, cart and inventory
 **State:** complete and verified in CI, awaiting the project owner's approval
 
-Phase 1 was approved on 2026-12-16. Phase 3 does not start until Phase 2 is approved.
+Phase 1 was approved on 2026-12-16 and Phase 2 on 2026-12-17. Phase 4 does not start until Phase 3 is approved.
 
 ## What works
 
 Through the gateway, a customer can register, sign in, stay signed in, change their name and password, and browse, filter and search products. An administrator can manage products, categories and roles, and look up customers.
 
+New in Phase 3: a customer can fill a cart that always shows current prices and reports price changes. Administrators and warehouse managers can see stock, adjust it and transfer it between warehouses. Inventory can reserve, commit, expire and release stock for an order, but this has no API: the Order Service will request it through Kafka in Phase 4.
+
 ## What was verified
 
-GitHub Actions, on the `phase-2` branch. Nothing was compiled or run on the development machine, which has no Java, Maven or Docker.
+GitHub Actions, on the `phase-3` branch. Nothing was compiled or run on the development machine, which has no Java, Maven or Docker.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests, against real PostgreSQL and Redis | 53 run, 0 failed, 0 skipped |
+| Unit and integration tests, against real PostgreSQL and Redis | 94 run, 0 failed, 0 skipped |
+| 100 buyers for 10 units, against real PostgreSQL | 10 succeeded, 90 were refused, stock is exactly 0 available |
 | Infrastructure checks on the running stack | All passed |
-| API checks through the gateway on the running stack | All passed, including one trace across the gateway and Catalog |
+| API checks through the gateway on the running stack | All passed, including one trace across the gateway, Cart and Catalog |
 | Image scans | No high or critical vulnerability that has a fix |
-| Memory | 2.1 GB for the whole stack shortly after starting |
+| Memory | About 2.5 GiB for the whole stack shortly after starting |
 
 ## Known gaps
 
 - **No events yet.** Catalog does not publish `ProductCreated` or `ProductUpdated`. A reliable publisher needs the outbox, which the roadmap places in Phase 4.
-- **No stock information** in the catalogue until Inventory exists.
+- **Reservations are tested but not reachable** from outside the Inventory Service until Phase 4.
+- **No stock information** in the catalogue or cart until Phase 4, so a cart can contain sold-out items.
+- **Warehouses come only from the development seed.** Fulfillment, which manages them, follows in Phase 6. A production database has none until then.
+- **Inventory does not check that a SKU exists in Catalog,** so a typing error creates stock for an unknown SKU.
 - **Seed products have no images.** The API supports image links; the files come with the frontend.
 - Test coverage and performance have not been measured.
 - The production overlay has been validated but not started, and surviving a restart has not been tested.

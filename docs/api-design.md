@@ -23,6 +23,7 @@ Each service generates an OpenAPI document from its code at `/v3/api-docs`. The 
 | Categories † | `GET /categories` | Public | Catalog |
 | Categories † | `POST /admin/categories`; `PUT`, `DELETE /admin/categories/{id}` | Admin | Catalog |
 | Cart | `GET /cart`; `POST /cart/items`; `PUT`, `DELETE /cart/items/{id}` | Customer | Cart |
+| Prices † | `GET /variants?sku=...` | Internal; not routed by the gateway | Catalog |
 | Orders | `POST /orders`, `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel` | Customer | Order |
 | Orders † | `GET /admin/orders`, `GET /admin/orders/{id}` | Admin | Order |
 | Payments | `POST /payments`, `GET /payments/{id}` | Customer | Payment |
@@ -31,6 +32,7 @@ Each service generates an OpenAPI document from its code at `/v3/api-docs`. The 
 | Payments | `POST /payments/webhooks` | Provider signature | Payment |
 | Inventory | `GET /inventory/{sku}`, `GET /warehouses/{id}/inventory` | Admin, warehouse | Inventory |
 | Inventory | `POST /admin/inventory/adjustments`, `/admin/inventory/transfers` | Admin, warehouse | Inventory |
+| Transfers † | `GET /admin/inventory/transfers`; `POST /admin/inventory/transfers/{id}/receive` | Admin, warehouse | Inventory |
 | Warehouses † | `GET`, `POST /admin/warehouses`; `PUT /admin/warehouses/{id}` | Admin | Fulfillment |
 | Fulfillment | `GET /fulfillment/orders`; `POST /fulfillment/orders/{id}/pick`, `/pack`, `/ship` | Admin, warehouse | Fulfillment |
 | Fulfillment † | `POST /fulfillment/orders/{id}/deliver` | Admin, warehouse | Fulfillment |
@@ -49,6 +51,10 @@ Each service generates an OpenAPI document from its code at `/v3/api-docs`. The 
 **`GET /products`** accepts `category` (slug), `minPrice` and `maxPrice` (minor units), and sorts by `name`, `price` or `createdAt`. A product's list price is its cheapest variant. `GET /products/search` adds `q`, which matches words or an exact SKU, and sorts by relevance unless told otherwise.
 
 **`PUT /admin/products/{id}`** replaces the product and must contain the `version` that was read. If someone else changed it in between, the answer is `409 VERSION_CONFLICT`. Variants of a published product can be added and changed but not removed, because stock and carts refer to them.
+
+**`GET /cart`** prices every item with the catalogue's current price and adds the subtotal. `priceChanged` is true if the price differs from the one the customer last accepted, and setting the quantity accepts the new one. An item that is no longer sold stays visible with `available: false` and is not counted. The item ID is the SKU. Without Catalog the cart answers `503 CATALOG_UNAVAILABLE`, but items can still be removed. A cart holds at most 50 different items, 99 units of each, in one currency. It does not check stock.
+
+**`POST /admin/inventory/adjustments`** and **`/transfers`** require an `Idempotency-Key` header containing a UUID. Without it, a repeated request could count one delivery twice. Units that are reserved for orders cannot be removed or transferred: `409 INSUFFICIENT_STOCK`. A transfer takes stock from the source at once and adds it to the target only when it is received. A lost delivery is received and then adjusted with reason `LOST`.
 
 **`DELETE /admin/products/{id}`** archives the product. Past orders still refer to it.
 

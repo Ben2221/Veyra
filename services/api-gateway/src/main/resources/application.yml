@@ -38,11 +38,21 @@ spring:
               uri: ${veyra.services.catalog}
               predicates:
                 - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/admin/products/**,/api/v1/admin/categories/**
+            - id: cart
+              uri: ${veyra.services.cart}
+              predicates:
+                - Path=/api/v1/cart/**
+            - id: inventory
+              uri: ${veyra.services.inventory}
+              predicates:
+                - Path=/api/v1/inventory/**,/api/v1/warehouses/*/inventory,/api/v1/admin/inventory/**
 
 veyra:
   services:
     identity: http://localhost:8081
     catalog: http://localhost:8082
+    cart: http://localhost:8083
+    inventory: http://localhost:8084
   gateway:
     allowed-origins: http://localhost:5173
     # 50 requests per second, with bursts of 100.

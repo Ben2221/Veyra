@@ -10,6 +10,11 @@ services:
       # Adds sample products.
       SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
 
+  inventory-service:
+    environment:
+      # Adds two warehouses and stock for the sample products.
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
+
   postgres:
     ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"]
 

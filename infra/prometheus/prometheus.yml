@@ -14,6 +14,8 @@ scrape_configs:
           - api-gateway:9000
           - identity-service:9000
           - catalog-service:9000
+          - cart-service:9000
+          - inventory-service:9000
 
   - job_name: prometheus
     static_configs:

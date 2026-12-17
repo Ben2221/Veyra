@@ -65,12 +65,49 @@ category_id="$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$body_file")"
 request "delete the category" 204 "" -X DELETE -H "Authorization: Bearer $admin_token" \
   "$base/admin/categories/$category_id"
 
+echo "Cart"
+customer=(-H "Authorization: Bearer $customer_token")
+request "start with an empty cart" 200 '"items":[]' "${customer[@]}" "$base/cart"
+request "add an item at the catalogue price" 200 '"subtotal":{"amountMinor":3600' "${customer[@]}" "${json[@]}" \
+  -d '{"sku":"MUG-STONE-BLACK","quantity":2}' "$base/cart/items"
+request "refuse an unknown product" 404 NOT_FOUND "${customer[@]}" "${json[@]}" \
+  -d '{"sku":"NO-SUCH-SKU","quantity":1}' "$base/cart/items"
+request "change the quantity" 200 '"subtotal":{"amountMinor":1800' "${customer[@]}" "${json[@]}" \
+  -X PUT -d '{"quantity":1}' "$base/cart/items/MUG-STONE-BLACK"
+request "remove the item" 204 "" "${customer[@]}" -X DELETE "$base/cart/items/MUG-STONE-BLACK"
+
+echo "Inventory"
+admin=(-H "Authorization: Bearer $admin_token")
+east=0197a1c0-0000-7000-8000-00000000e001
+west=0197a1c0-0000-7000-8000-00000000e002
+new_uuid() { printf '%08x-%04x-4%03x-8000-%012x' "$(date +%s)" "$RANDOM" "$((RANDOM % 4096))" "$RANDOM$RANDOM"; }
+request "refuse stock figures to a customer" 403 FORBIDDEN "${customer[@]}" "$base/inventory/BOTTLE-500"
+request "read the stock of a SKU" 200 '"available":' "${admin[@]}" "$base/inventory/BOTTLE-500"
+# A SKU of its own, so that repeated runs do not change the sample data.
+sku="CHECK-$(date +%s)"
+key="$(new_uuid)"
+for attempt in "receive 10 units" "repeat the request without counting twice"; do
+  request "$attempt" 200 '"onHand":10' "${admin[@]}" "${json[@]}" -H "Idempotency-Key: $key" \
+    -d "{\"warehouseId\":\"$east\",\"sku\":\"$sku\",\"quantityDelta\":10,\"reason\":\"RECEIVED\"}" \
+    "$base/admin/inventory/adjustments"
+done
+transfer="$(new_uuid)"
+request "refuse to transfer more than there is" 409 INSUFFICIENT_STOCK "${admin[@]}" "${json[@]}" \
+  -H "Idempotency-Key: $(new_uuid)" "$base/admin/inventory/transfers" \
+  -d "{\"sourceWarehouseId\":\"$east\",\"targetWarehouseId\":\"$west\",\"sku\":\"$sku\",\"quantity\":11}"
+request "dispatch a transfer" 201 IN_TRANSIT "${admin[@]}" "${json[@]}" \
+  -H "Idempotency-Key: $transfer" "$base/admin/inventory/transfers" \
+  -d "{\"sourceWarehouseId\":\"$east\",\"targetWarehouseId\":\"$west\",\"sku\":\"$sku\",\"quantity\":4}"
+request "exclude units in transit" 200 '"onHand":6' "${admin[@]}" "$base/inventory/$sku"
+request "receive the transfer" 200 RECEIVED "${admin[@]}" -X POST "$base/admin/inventory/transfers/$transfer/receive"
+request "count received units again" 200 '"onHand":10' "${admin[@]}" "$base/inventory/$sku"
+
 echo "Tracing"
 trace_found=false
 deadline=$((SECONDS + 60))
 until $trace_found || (( SECONDS >= deadline )); do
   if curl -fsS -m 10 -G "http://localhost:${TEMPO_HOST_PORT}/api/search" --data-urlencode \
-      'q={ resource.service.name = "api-gateway" } >> { resource.service.name = "catalog-service" }' \
+      'q={ resource.service.name = "api-gateway" } >> { resource.service.name = "cart-service" } >> { resource.service.name = "catalog-service" }' \
       | grep -q '"traceID"'; then
     trace_found=true
   else
@@ -78,14 +115,14 @@ until $trace_found || (( SECONDS >= deadline )); do
   fi
 done
 if $trace_found; then
-  echo "  ok    one trace covers the gateway and the catalogue"
+  echo "  ok    one trace covers the gateway, the cart and the catalogue"
 else
-  echo "  FAIL  one trace covers the gateway and the catalogue"; failures=$((failures + 1))
+  echo "  FAIL  one trace covers the gateway, the cart and the catalogue"; failures=$((failures + 1))
 fi
 
 echo
 if (( failures > 0 )); then
-  echo "$failures check(s) failed. Inspect with: docker compose logs api-gateway identity-service catalog-service"
+  echo "$failures check(s) failed. Inspect with: docker compose logs <service>"
   exit 1
 fi
 echo "All API checks passed."

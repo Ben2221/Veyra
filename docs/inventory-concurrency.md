@@ -1,6 +1,6 @@
 # Inventory concurrency
 
-**Status:** design. The test described below is written and run in Phase 3, and its results are recorded here then.
+**Status:** implemented in `services/inventory-service`, except that nothing calls it yet from outside. The Order Service will do so through Kafka in Phase 4. Until then only tests and the expiry job use reservations.
 
 ## The race
 
@@ -18,13 +18,17 @@ The check and the write must be a single step.
 
 ```sql
 UPDATE stock_items
-   SET reserved   = reserved + :quantity,
+   SET on_hand    = on_hand + :onHandDelta,
+       reserved   = reserved + :reservedDelta,
        version    = version + 1,
        updated_at = now()
  WHERE warehouse_id = :warehouseId
    AND sku = :sku
-   AND on_hand - reserved >= :quantity;
+   AND on_hand + :onHandDelta >= reserved + :reservedDelta
+   AND reserved + :reservedDelta >= 0;
 ```
+
+For a reservation, `onHandDelta` is 0 and the condition means "at least this many units are available". Adjustments, transfers, releases and shipments use the same statement with other deltas, so one condition protects every path. It is the only statement that changes stock (`StockLedger`), and it also writes the movement.
 
 One row updated means the stock is held. Zero rows means there was not enough.
 
@@ -49,7 +53,7 @@ CHECK (reserved <= on_hand)
 
 ## Orders with several lines
 
-All lines are reserved or none are. Lines are always processed in SKU order. Without a fixed order, one transaction could lock A and wait for B while another locks B and waits for A.
+All lines are reserved or none are, and the same SKU given twice counts as one line. Lines are always processed in SKU order. Without a fixed order, one transaction could lock A and wait for B while another locks B and waits for A.
 
 ## Choosing a warehouse
 
@@ -57,6 +61,8 @@ All lines are reserved or none are. Lines are always processed in SKU order. Wit
 2. Rank them by remaining daily capacity, then by priority.
 3. For each candidate, create a savepoint and run the conditional updates. If any line fails, roll back to the savepoint, which also releases its locks, and try the next.
 4. If no candidate succeeds, reply `InventoryReservationFailed`.
+
+A warehouse over its daily capacity is ranked last, not excluded: a late parcel is better than a refused order. A lower priority number is preferred.
 
 Ranking sits behind an `AllocationStrategy` interface, so distance or shipping cost can be added later.
 
@@ -86,7 +92,9 @@ stateDiagram-v2
 | `EXPIRED` to `RELEASED` | no change | no change |
 | To `FULFILLED` | − quantity | − quantity |
 
-Each transition first locks the reservation row and checks its state, so expiry and commit cannot both act on the same reservation. The lock order is always reservation first, then stock rows by SKU.
+Each transition first locks the reservation row and checks its state, so expiry and commit cannot both act on the same reservation.
+
+Before the first reservation there is no row to lock. Two copies of one command, or a reserve and a release, could then both find nothing. Every operation that starts from an order ID therefore first takes a PostgreSQL advisory lock on that ID, which ends with the transaction. The lock order is always: order ID, reservation, stock rows by SKU.
 
 The expiry job selects overdue rows with `FOR UPDATE SKIP LOCKED`, one reservation per transaction, and can run on several instances.
 
@@ -98,7 +106,7 @@ Commands arrive through Kafka, so the number of partitions also limits how many 
 
 ## Required test
 
-Phase 3 must include a Testcontainers test against real PostgreSQL:
+`ReservationConcurrencyIT` runs against real PostgreSQL in Testcontainers. 40 database connections compete at once, and the remaining threads wait for one:
 
 - Stock of 10. 100 threads, released together by a latch, each reserve one unit for a different order.
 - Exactly 10 succeed and 90 fail. `reserved = 10`, `on_hand = 10`.
@@ -111,4 +119,10 @@ Further cases:
 - The same order submitted by many threads produces one reservation.
 - Orders for (A, B) and (B, A) at the same time finish without deadlock.
 - Expiry racing with commit leaves consistent quantities.
-- A naive read-then-write version **fails** the same test. This shows that the test can detect the bug.
+- A release racing with the reserve of the same order leaves no stock held.
+- 100 buyers and two warehouses with 6 and 4 units: exactly 10 succeed, so a buyer who loses at one warehouse falls back to the other.
+- A naive read-then-write version, against the same 10 units, sells to all 20 of its buyers. This shows that the bug is real and that counting successes detects it.
+
+After every test, the sum of all movements is compared with every stock row in the database.
+
+In CI on 2026-12-17, against PostgreSQL 17.12, 100 buyers for 10 units gave exactly 10 reservations and 90 refusals, with `on_hand = 10` and `reserved = 10`. All other cases above passed as well. This proves correctness, not speed: throughput has not been measured.
