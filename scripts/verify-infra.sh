@@ -37,7 +37,8 @@ http_ok() { curl -fsS -m 5 -o /dev/null "$1"; }
 echo "Containers"
 for service in postgres redis-cache redis-cart kafka prometheus grafana kafka-ui mailpit \
   identity-service catalog-service cart-service inventory-service order-service \
-  payment-simulator payment-service api-gateway; do
+  payment-simulator payment-service fulfillment-service notification-service analytics-service \
+  api-gateway; do
   check "$service is healthy" retry 180 is_healthy "$service"
 done
 check "kafka-init completed" retry 120 has_completed kafka-init
@@ -100,9 +101,9 @@ echo "Observability"
 all_targets_up() {
   local result
   result="$(curl -fsS -m 5 -G "http://localhost:${PROMETHEUS_HOST_PORT}/api/v1/query" \
-    --data-urlencode 'query=count(up == 1)')" && [[ "$result" == *'"10"'* ]]
+    --data-urlencode 'query=count(up == 1)')" && [[ "$result" == *'"13"'* ]]
 }
-check "Prometheus scrapes all 10 targets" retry 60 all_targets_up
+check "Prometheus scrapes all 13 targets" retry 60 all_targets_up
 for uid in prometheus tempo; do
   # Credentials go through stdin so that they do not appear in the process list.
   datasource_ok() {

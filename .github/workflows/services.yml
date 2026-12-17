@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      SERVICES: api-gateway identity-service catalog-service cart-service inventory-service order-service payment-service
+      SERVICES: api-gateway identity-service catalog-service cart-service inventory-service order-service payment-service fulfillment-service notification-service analytics-service
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Build images

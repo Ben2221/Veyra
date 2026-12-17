@@ -22,6 +22,16 @@ services:
       VEYRA_PAYMENT_SIMULATOR_APIKEY: ${SIMULATOR_API_KEY:?run scripts/init-env.sh}
       VEYRA_PAYMENT_SIMULATOR_WEBHOOKSECRET: ${SIMULATOR_WEBHOOK_SECRET:?run scripts/init-env.sh}
 
+  fulfillment-service:
+    environment:
+      # Adds the same two warehouses.
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
+
+  notification-service:
+    environment:
+      # Keeps every email and shows it at http://localhost:8025.
+      SPRING_MAIL_HOST: mailpit
+
   # Stands in for a payment provider. Anyone can "pay" with it, so it must never reach production.
   payment-simulator:
     image: veyra/payment-simulator:local

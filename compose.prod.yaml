@@ -33,6 +33,21 @@ services:
     <<: *hardening
     environment:
       SPRING_PROFILES_ACTIVE: production
+  fulfillment-service:
+    <<: *hardening
+  # The only service that talks to the internet. The profile insists on an encrypted connection.
+  notification-service:
+    <<: *hardening
+    environment:
+      SPRING_PROFILES_ACTIVE: production
+      SPRING_MAIL_HOST: ${SMTP_HOST:?see .env.example}
+      SPRING_MAIL_PORT: ${SMTP_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SMTP_USERNAME:?see .env.example}
+      SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD:?see .env.example}
+      VEYRA_NOTIFICATION_FROM: ${MAIL_FROM:?see .env.example}
+    networks: [egress]
+  analytics-service:
+    <<: *hardening
   postgres:
     <<: *hardening
   redis-cache:
@@ -54,3 +69,4 @@ networks:
     internal: true
   observability:
     internal: true
+  egress:

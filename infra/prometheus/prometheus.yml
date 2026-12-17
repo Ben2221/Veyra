@@ -18,6 +18,9 @@ scrape_configs:
           - inventory-service:9000
           - order-service:9000
           - payment-service:9000
+          - fulfillment-service:9000
+          - notification-service:9000
+          - analytics-service:9000
 
   - job_name: prometheus
     static_configs:
