@@ -206,8 +206,9 @@ class AnalyticsIT {
         return report(name).extract().jsonPath().getList("");
     }
 
+    /** REST Assured reads decimals as float, which would turn 2.8 into 2.79999995. */
     private static double number(Object value) {
-        return ((Number) value).doubleValue();
+        return Double.parseDouble(value.toString());
     }
 
     private static String admin() {
