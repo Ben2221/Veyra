@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Cart Service: carts in Redis with price validation, limits and expiry after 30 days.
+- Inventory Service: stock, adjustments, transfers, movement ledger, and reservations with warehouse allocation and expiry.
+- Concurrency tests, including 100 buyers for 10 units.
+- Internal price lookup in Catalog.
+- `503` instead of `500` when PostgreSQL or Redis is unavailable.
 - Identity Service: registration, login, rotating refresh tokens with reuse detection, account lockout, roles and audit log.
 - Catalog Service: products with variants, categories, full-text search, Redis cache, audit log and sample data.
 - API Gateway: routing, token checks, rate limits, correlation IDs and uniform errors.

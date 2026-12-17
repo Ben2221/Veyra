@@ -1,6 +1,6 @@
 # Database design
 
-Identity and Catalog exist, and their Flyway migrations are the source of truth for exact columns. The other services are design.
+Identity, Catalog, Cart and Inventory exist, and their Flyway migrations are the source of truth for exact columns. The other services are design.
 
 ## Ownership
 
@@ -21,7 +21,7 @@ flowchart LR
 
 `infra/postgres/init/01-create-service-databases.sh` creates one role per database and revokes `CONNECT` from `PUBLIC`. A cross-service query therefore fails with `permission denied`, whatever the code tries to do. `scripts/verify-infra.sh` tests every role against a database it does not own.
 
-Carts live only in Redis, with an append-only file flushed every second. A crash can lose about one second of cart changes, which is acceptable because a cart is not a commitment. Carts and caches use separate Redis instances because eviction policy applies to a whole instance ([ADR 0007](adr/0007-separate-redis-instances.md)).
+Carts live only in Redis, with an append-only file flushed every second. A crash can lose about one second of cart changes, which is acceptable because a cart is not a commitment. Each cart is one hash, `cart:v1:<customer ID>`, with a cart ID, a currency, and one field per SKU that holds the quantity and the price the customer last accepted. Changes are Lua scripts, so limits hold even for simultaneous requests. Carts and caches use separate Redis instances because eviction policy applies to a whole instance ([ADR 0007](adr/0007-separate-redis-instances.md)).
 
 ## Conventions
 
@@ -51,8 +51,18 @@ Cart is the exception. It has no PostgreSQL database, and its only message handl
 erDiagram
     STOCK_ITEMS ||--o{ STOCK_MOVEMENTS : "is explained by"
     RESERVATIONS ||--o{ RESERVATION_LINES : contains
-    STOCK_ITEMS ||--o{ RESERVATION_LINES : "is held by"
-    STOCK_ITEMS ||--o{ STOCK_TRANSFERS : "is moved by"
+    WAREHOUSES_REF ||--o{ STOCK_ITEMS : stores
+    WAREHOUSES_REF ||--o{ RESERVATIONS : "is chosen for"
+    WAREHOUSES_REF ||--o{ STOCK_TRANSFERS : "sends and receives"
+    WAREHOUSES_REF {
+        uuid id PK
+        text code UK
+        boolean active
+        int priority
+        int daily_capacity
+        int open_orders
+        bigint version
+    }
     STOCK_ITEMS {
         uuid id PK
         uuid warehouse_id UK
@@ -70,7 +80,7 @@ erDiagram
     }
     RESERVATION_LINES {
         uuid reservation_id PK
-        uuid stock_item_id PK
+        text sku PK
         int quantity
     }
     STOCK_MOVEMENTS {
@@ -84,8 +94,9 @@ erDiagram
     }
     STOCK_TRANSFERS {
         uuid id PK
-        uuid source_item_id FK
-        uuid target_warehouse_id
+        text sku
+        uuid source_warehouse_id FK
+        uuid target_warehouse_id FK
         int quantity
         text status
     }
@@ -94,6 +105,8 @@ erDiagram
 - `CHECK (on_hand >= 0)`, `CHECK (reserved >= 0)` and `CHECK (reserved <= on_hand)` are the final guard against overselling.
 - `UNIQUE (warehouse_id, sku)` on `stock_items`; also an index on `(sku)` for allocation.
 - `UNIQUE (order_id)` on `reservations` makes reservation idempotent.
+- A reservation line names only the SKU. The warehouse is on the reservation, because a late payment can move the whole reservation to another one.
+- A partial unique index on the `reference_id` of adjustments makes them idempotent.
 - Partial index on `reservations (expires_at) WHERE status = 'HELD'` for the expiry job.
 - `stock_movements` is append-only. The sum of its deltas must equal the current quantities, which makes corruption detectable.
 - A transfer deducts stock at the source when it is dispatched and adds it at the target when it is received. In between, the quantity is recorded only on the transfer and cannot be sold.

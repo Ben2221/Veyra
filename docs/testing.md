@@ -16,7 +16,7 @@
 | Unit | JUnit 5, Mockito | Transition table, pricing, allocation ranking | Phase 2 |
 | Repository | Testcontainers | Queries, constraints, migrations | Phase 2 |
 | API and security | Spring Boot Test, REST Assured | Validation, errors, roles, ownership | Phase 2 |
-| Concurrency | Testcontainers, `ExecutorService` | [Overselling](inventory-concurrency.md#required-test) | Phase 3 |
+| Concurrency | Testcontainers, `ExecutorService` | [Overselling](inventory-concurrency.md#required-test), simultaneous cart changes, repeated requests | Phase 3 |
 | Messaging | Testcontainers Kafka | Outbox, deduplication, retries, dead letters | Phase 4 |
 | Saga and webhooks | Simulated payment provider | Every compensation, duplicates, delays | Phase 5 |
 | Component | React Testing Library | Forms and loading, error and empty states | Phase 7 |
@@ -48,4 +48,4 @@ Without Java or Docker, push a branch named `phase-*`. The workflow `services.ym
 
 ## Results
 
-The Phase 2 run on 2026-12-16 had 53 tests, none failed or skipped. Coverage has not been measured.
+The Phase 3 run on 2026-12-17 had 94 tests, none failed or skipped. Coverage has not been measured.

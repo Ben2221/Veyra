@@ -24,14 +24,15 @@ Each phase is verified and reviewed before the next one starts.
 - [x] OpenAPI documents, Dockerfiles, Compose entries and Prometheus targets for each service
 - [x] Integration and security tests
 - [x] Measure memory use
-- [ ] Review and approve Phase 2
+- [x] Review and approve Phase 2
 
 ## Phase 3: Cart and inventory
 
-- [ ] Cart with price validation and expiry
-- [ ] Stock, adjustments, transfers and movement ledger
-- [ ] Reservations, warehouse allocation and expiry
-- [ ] Test with 100 concurrent buyers and 10 units; record the results
+- [x] Cart with price validation and expiry
+- [x] Stock, adjustments, transfers and movement ledger
+- [x] Reservations, warehouse allocation and expiry
+- [x] Test with 100 concurrent buyers and 10 units; record the results
+- [ ] Review and approve Phase 3
 
 ## Phase 4: Order management
 
@@ -39,6 +40,8 @@ Each phase is verified and reviewed before the next one starts.
 - [ ] Idempotent order creation
 - [ ] Transactional outbox, consumer deduplication and dead letter topics
 - [ ] Publish `ProductCreated` and `ProductUpdated` from Catalog
+- [ ] Connect reservations to Kafka commands, and publish `StockLevelChanged`
+- [ ] Delete the cart when its order is confirmed
 - [ ] Reservation step of the saga
 - [ ] Catalogue availability from stock events
 
@@ -54,6 +57,7 @@ Each phase is verified and reviewed before the next one starts.
 ## Phase 6: Fulfillment and notifications
 
 - [ ] Warehouses, picking, packing, shipping and tracking
+- [ ] Update Inventory's warehouse copy from `WarehouseUpdated`
 - [ ] Cancellation race with shipment
 - [ ] Email notifications
 - [ ] Analytics projections (the brief's roadmap does not assign Analytics to a phase)
