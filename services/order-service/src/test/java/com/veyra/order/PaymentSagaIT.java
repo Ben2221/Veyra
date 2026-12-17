@@ -139,8 +139,11 @@ class PaymentSagaIT extends OrderTestBase {
         }
         assertThat(step(order)).isEqualTo("CLOSING_PAYMENT");
         assertThat(order(order).getString("status")).isEqualTo("PAYMENT_PENDING");
-        assertThat(messages(PAYMENT_COMMANDS, order).stream()
-                .filter(message -> message.getString("eventType").equals("CancelPayment"))).hasSizeGreaterThan(1);
+        // The outbox sends them a moment later.
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                assertThat(messages(PAYMENT_COMMANDS, order).stream()
+                        .filter(message -> message.getString("eventType").equals("CancelPayment")))
+                        .hasSizeGreaterThan(1));
         given().auth().oauth2(admin).when().get("/api/v1/admin/orders/" + order)
                 .then().body("needsAttention", equalTo(true));
         awaitMessages(COMMANDS, order, "ReserveInventory");
