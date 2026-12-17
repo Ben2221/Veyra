@@ -105,7 +105,7 @@ request "count received units again" 200 '"onHand":10' "${admin[@]}" "$base/inve
 echo "Orders"
 # eventually <label> <text expected in the body> <curl arguments...>: messages take a moment to arrive
 eventually() {
-  local label="$1" text="$2" deadline=$((SECONDS + 60)); shift 2
+  local label="$1" text="$2" deadline=$((SECONDS + 90)); shift 2
   until curl -sS -m 15 -o "$body_file" "$@" && grep -qF -- "$text" "$body_file"; do
     if (( SECONDS >= deadline )); then
       printf '  FAIL  %s: %s\n' "$label" "$(head -c 300 "$body_file")"
@@ -143,12 +143,12 @@ place_order "place an order" "$order_key" 3600
 order="$(order_id)"
 request "return the same order for a repeated request" 201 "\"id\":\"$order\"" "${customer[@]}" "${json[@]}" \
   -H "Idempotency-Key: $order_key" -d "$(checkout 3600)" "$base/orders"
-eventually "reserve its stock" '"status":"INVENTORY_RESERVED"' "${customer[@]}" "$base/orders/$order"
+eventually "reserve its stock and prepare its payment" '"status":"PAYMENT_PENDING"' "${customer[@]}" "$base/orders/$order"
 request "keep the cart until the order is confirmed" 200 MUG-STONE-BLACK "${customer[@]}" "$base/cart"
 request "refuse the order to another user" 403 FORBIDDEN "${admin[@]}" "$base/orders/$order"
 request "show the order to an administrator" 200 '"sagaStep":"AWAITING_PAYMENT"' "${admin[@]}" "$base/admin/orders/$order"
 request "cancel the order" 202 "" "${customer[@]}" -X POST "$base/orders/$order/cancel"
-eventually "release its stock" '"status":"CANCELLED"' "${customer[@]}" "$base/orders/$order"
+eventually "close its payment and release its stock" '"status":"CANCELLED"' "${customer[@]}" "$base/orders/$order"
 
 # More than any warehouse holds, but within the limit of the cart.
 request "put a scarce product into the cart" 200 LAMP-TASK "${customer[@]}" "${json[@]}" \
@@ -166,9 +166,72 @@ order="$(order_id)"
 sleep 5
 request "leave it pending" 200 '"status":"PENDING"' "${customer[@]}" "$base/orders/$order"
 docker compose start inventory-service > /dev/null 2>&1
-eventually "reserve its stock once Inventory is back" '"status":"INVENTORY_RESERVED"' "${customer[@]}" "$base/orders/$order"
+eventually "continue once Inventory is back" '"status":"PAYMENT_PENDING"' "${customer[@]}" "$base/orders/$order"
 request "cancel it" 202 "" "${customer[@]}" -X POST "$base/orders/$order/cancel"
 eventually "complete the cancellation" '"status":"CANCELLED"' "${customer[@]}" "$base/orders/$order"
+
+echo "Payments"
+# pay <order> <scenario>: what the browser does. Prints the status of the provider's answer.
+pay() {
+  local secret url
+  curl -sS -m 15 -o "$body_file" "${customer[@]}" "${json[@]}" -d "{\"orderId\":\"$1\"}" "$base/payments"
+  secret="$(sed -n 's/.*"clientSecret":"\([^"]*\)".*/\1/p' "$body_file")"
+  url="$(sed -n 's/.*"checkoutUrl":"\([^"]*\)".*/\1/p' "$body_file")"
+  curl -sS -m 15 -o /dev/null -w '%{http_code}' "${json[@]}" \
+    -d "{\"clientSecret\":\"$secret\",\"scenario\":\"$2\"}" "$url"
+}
+# pays <label> <order> <scenario> <expected status>
+pays() {
+  local status
+  status="$(pay "$2" "$3")"
+  if [[ "$status" == "$4" ]]; then
+    printf '  ok    %s\n' "$1"
+  else
+    printf '  FAIL  %s: expected %s, got %s\n' "$1" "$4" "$status"
+    failures=$((failures + 1))
+  fi
+}
+payable_order() {
+  place_order "place an order" "$(new_uuid)" 1800
+  order="$(order_id)"
+  eventually "prepare its payment" '"status":"PAYMENT_PENDING"' "${customer[@]}" "$base/orders/$order"
+}
+
+payable_order
+request "refuse the payment to another user" 403 FORBIDDEN "${admin[@]}" "${json[@]}" \
+  -d "{\"orderId\":\"$order\"}" "$base/payments"
+request "refuse a forged webhook" 400 INVALID_SIGNATURE "${json[@]}" -d '{}' \
+  -H "Simulator-Signature: t=$(date +%s),v1=$(printf '%064d' 0)" "$base/payments/webhooks"
+pays "decline a card" "$order" DECLINE 402
+pays "accept another card" "$order" APPROVE_WITH_REPEATED_WEBHOOK 200
+eventually "confirm the order" '"status":"CONFIRMED"' "${customer[@]}" "$base/orders/$order"
+eventually "empty the cart" '"items":[]' "${customer[@]}" "$base/cart"
+request "find its payment" 200 '"paymentId":"' "${admin[@]}" "$base/admin/orders/$order"
+payment="$(sed -n 's/.*"paymentId":"\([^"]*\)".*/\1/p' "$body_file")"
+request "refuse a refund before delivery" 409 INVALID_ORDER_STATE "${admin[@]}" -X POST "$base/payments/$payment/refund"
+request "cancel the paid order" 202 '"status":"REFUND_PENDING"' "${customer[@]}" -X POST "$base/orders/$order/cancel"
+eventually "refund it" '"status":"REFUNDED"' "${customer[@]}" "$base/orders/$order"
+
+request "fill the cart again" 200 '"subtotal":{"amountMinor":1800' "${customer[@]}" "${json[@]}" \
+  -d '{"sku":"MUG-STONE-BLACK","quantity":1}' "$base/cart/items"
+payable_order
+docker compose pause payment-simulator > /dev/null 2>&1
+request "cancel an order while the provider does not answer" 202 "" "${customer[@]}" -X POST "$base/orders/$order/cancel"
+sleep 8
+request "decide nothing" 200 '"status":"CANCELLATION_PENDING"' "${customer[@]}" "$base/orders/$order"
+docker compose unpause payment-simulator > /dev/null 2>&1
+eventually "cancel it once the provider answers" '"status":"CANCELLED"' "${customer[@]}" "$base/orders/$order"
+
+payable_order
+pays "pay without a webhook" "$order" APPROVE_WITHOUT_WEBHOOK 200
+eventually "find out by asking the provider" '"status":"CONFIRMED"' "${customer[@]}" "$base/orders/$order"
+
+echo "Operators"
+for service in catalog cart inventory order payment; do
+  request "find no dead letters in $service" 200 '[]' "${admin[@]}" "$base/admin/dead-letters/$service"
+done
+request "refuse them to a customer" 403 FORBIDDEN "${customer[@]}" "$base/admin/dead-letters/cart"
+request "refuse to retry a finished order" 409 NOTHING_TO_RETRY "${admin[@]}" -X POST "$base/admin/orders/$order/retry"
 
 echo "Tracing"
 # trace <label> <services, outermost first>

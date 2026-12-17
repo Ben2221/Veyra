@@ -45,6 +45,7 @@ services:
       VEYRA_SERVICES_CART: http://cart-service:8083
       VEYRA_SERVICES_INVENTORY: http://inventory-service:8084
       VEYRA_SERVICES_ORDER: http://order-service:8085
+      VEYRA_SERVICES_PAYMENT: http://payment-service:8086
       SPRING_DATA_REDIS_HOST: redis-cache
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?run scripts/init-env.sh}
 
@@ -144,6 +145,26 @@ services:
       VEYRA_SERVICES_CART: http://cart-service:8083
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_order
       SPRING_DATASOURCE_PASSWORD: ${ORDER_DB_PASSWORD:?run scripts/init-env.sh}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+
+  # Does not start without a payment provider. The development overlay adds the simulator; there is
+  # no provider for production yet (ADR 0009), so the gateway does not wait for this service.
+  payment-service:
+    <<: *service
+    image: veyra/payment-service:local
+    build:
+      context: services
+      dockerfile: payment-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *service-environment
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_payment
+      SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD:?run scripts/init-env.sh}
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
 
   postgres:
