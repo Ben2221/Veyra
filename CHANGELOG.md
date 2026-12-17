@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Fulfillment Service: warehouses, picking, packing, shipments with tracking number, and delivery.
+- Orders continue to `PROCESSING`, `SHIPPED` and `DELIVERED`, and show their carrier and tracking number.
+- Inventory takes shipped goods out of stock and follows the warehouses and workload of Fulfillment.
+- Notification Service: emails about payment, confirmation, shipment, delivery, cancellation, failure and refund, with retries, an alert and a tool to send a failed one again.
+- Analytics Service: reports about revenue, orders, products, inventory and fulfillment.
+- Catalog announces products that other services never heard of.
 - Payment Service: payments, refunds, signed and deduplicated webhooks, and regular reconciliation with the provider.
 - Payment simulator for development and tests, which can decline, lose or repeat webhooks, and reject refunds.
 - The saga confirms paid orders, and refunds them if they are cancelled or their stock is lost.
@@ -29,7 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - API Gateway: routing, token checks, rate limits, correlation IDs and uniform errors.
 - Integration tests with Testcontainers, vulnerability scans of every image, and an API check on the running stack.
 - Architecture, database, API, event, saga, inventory, security, deployment and testing documentation.
-- Twelve architecture decision records.
+- Thirteen architecture decision records.
 - JSON Schema contracts for 32 Kafka messages, with a validation script.
 - Docker Compose infrastructure: PostgreSQL, Redis (cache and cart), Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit.
 - Separate development and production Compose overlays.
@@ -38,5 +44,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Cancelling a confirmed order asks Fulfillment first whether it has shipped. Until then the order is `CANCELLATION_PENDING` instead of `REFUND_PENDING`.
+- `PaymentFailed`, `RefundFailed` and `FulfillmentCancelled` are consumed only by the Order Service.
+- Kafka messages without `occurredAt` are rejected, as their contract always demanded.
 - Cancelling an order closes its payment before its stock is released.
 - CI and image builds download from a mirror of Maven Central, which refused too many requests.

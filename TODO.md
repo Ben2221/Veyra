@@ -59,12 +59,13 @@ Each phase is verified and reviewed before the next one starts.
 
 ## Phase 6: Fulfillment and notifications
 
-- [ ] Warehouses, picking, packing, shipping and tracking
-- [ ] Update Inventory's warehouse copy from `WarehouseUpdated`
-- [ ] Send `FulfillmentRequested` for confirmed orders, and `CancelFulfillment` when one is cancelled
-- [ ] Cancellation race with shipment
-- [ ] Email notifications
-- [ ] Analytics projections (the brief's roadmap does not assign Analytics to a phase)
+- [x] Warehouses, picking, packing, shipping and tracking number
+- [x] Update Inventory's warehouse copy from `WarehouseUpdated`
+- [x] Send `FulfillmentRequested` for confirmed orders, and `CancelFulfillment` when one is cancelled
+- [x] Cancellation race with shipment
+- [x] Email notifications, with Mailpit in development
+- [x] Analytics facts and reports (the brief's roadmap does not assign Analytics to a phase)
+- [ ] Review and approve Phase 6
 
 ## Phase 7: Frontend
 

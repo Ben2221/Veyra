@@ -2,9 +2,9 @@
 
 Every Kafka message in Veyra. The schemas in [contracts/messages](../contracts/messages) define the payloads, and [registry.json](../contracts/messages/registry.json) is the machine-readable form of this page. `python scripts/validate_contracts.py` checks that they agree.
 
-**Status:** Catalog, Inventory, Order and Payment publish; Cart, Catalog, Inventory, Order and Payment consume. Fulfillment and warehouse messages are contracts only. CI validates every message that the running stack sends against these schemas (`scripts/verify-messages.sh`).
+**Status:** every message is published and consumed by the services listed below. CI validates every message that the running stack sends against these schemas (`scripts/verify-messages.sh`).
 
-Products that existed before Phase 4, including the development seed, have never been announced. Analytics will need another way to learn of them in Phase 6.
+Products that existed before Analytics did are announced once by a Catalog migration, because Kafka no longer has their events.
 
 ## Envelope
 
@@ -69,7 +69,7 @@ Topic names are shortened here; each one starts with `veyra.`. Analytics also co
 Kafka orders messages within one partition, and messages with the same key share a partition.
 
 - **Guaranteed:** messages with the same key in the same topic stay in order.
-- **Not guaranteed:** any order between different topics. `PaymentSucceeded` may reach Notification before `OrderCreated`. Consumers must handle that, for example by retrying until the order is known.
+- **Not guaranteed:** any order between different topics. `PaymentSucceeded` may reach Notification before `OrderCreated`. Consumers must handle that. Notification stores the email and sends it once the order is known, and Analytics fills in each fact whenever it arrives.
 
 All saga topics use `orderId` as the key, so one order is handled step by step while different orders run in parallel.
 
@@ -155,10 +155,10 @@ Partition key: `orderId`
 |---|---|---|---|
 | `PaymentInitiated` | payment | order | The provider is ready to accept payment. |
 | `PaymentSucceeded` | payment | order, notification, analytics | Funds were captured, as confirmed by the provider. |
-| `PaymentFailed` | payment | order, notification, analytics | Terminal: this payment can no longer succeed. A single declined card is not terminal and is not published. |
+| `PaymentFailed` | payment | order | Terminal: this payment can no longer succeed. A single declined card is not terminal and is not published. |
 | `RefundInitiated` | payment | order | The provider accepted the refund request. |
 | `RefundCompleted` | payment | order, notification, analytics | The provider confirmed the refund. |
-| `RefundFailed` † | payment | order, analytics | Retries are exhausted or the provider rejected the refund. An operator must act. |
+| `RefundFailed` † | payment | order | Retries are exhausted or the provider rejected the refund. An operator must act. |
 
 ### `veyra.fulfillment.commands`
 
@@ -176,7 +176,7 @@ Partition key: `orderId`
 | Message | Producer | Consumers | Meaning |
 |---|---|---|---|
 | `FulfillmentStarted` † | fulfillment | order, analytics | Picking began. |
-| `FulfillmentCancelled` † | fulfillment | order, analytics | Fulfillment stopped before shipment. |
+| `FulfillmentCancelled` † | fulfillment | order | Fulfillment stopped before shipment. |
 | `FulfillmentCancellationRejected` † | fulfillment | order | The order had already shipped. |
 | `ShipmentCreated` | fulfillment | order, inventory, notification, analytics | Goods left the warehouse. Inventory deducts on-hand stock. |
 | `ShipmentDelivered` | fulfillment | order, notification, analytics | The shipment reached the customer. |
@@ -191,4 +191,4 @@ Partition key: `warehouseId`
 
 ## Personal data
 
-`OrderCreated` is the only message with an email address and `FulfillmentRequested` the only one with a postal address. Notification stores the contact from `OrderCreated` and looks it up when later events arrive. This keeps personal data in two topics, each with 7 day retention.
+`OrderCreated` is the only message with an email address and `FulfillmentRequested` the only one with a postal address. Notification stores the contact from `OrderCreated` and looks it up when later events arrive. This keeps personal data in two topics, each with 7 day retention. Analytics reads `OrderCreated` too, but ignores the address.

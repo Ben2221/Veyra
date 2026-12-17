@@ -34,8 +34,6 @@ stateDiagram-v2
     REFUNDED --> [*]
 ```
 
-**Status:** `PROCESSING`, `SHIPPED` and `DELIVERED` need fulfillment, which follows in Phase 6. All other states are reached.
-
 `DELIVERED` is normally the end of an order, but it stays open to an administrator's refund.
 
 ## What each state means
@@ -60,7 +58,7 @@ An order cancelled after payment ends as `REFUNDED`. Its history still shows the
 ## Rules
 
 - `OrderStatus` in the Order Service holds the transition table, and only `Order.transitionTo` changes a status. `OrderStatusTest` compares the table with the diagram above.
-- `CANCELLATION_PENDING` is passed at once if the order is known to be paid, because nothing has to be asked. The history shows both changes.
+- A confirmed order stays `CANCELLATION_PENDING` until Fulfillment has answered whether it has shipped. `CANCELLATION_PENDING` is passed at once only if the order is paid and its stock is still being committed, because then nothing has to be asked.
 - A transition that is not in the diagram is rejected. From the API that means `409 INVALID_ORDER_STATE`. From a message, see below.
 - Every transition writes a row to `order_status_history`, with its reason and the event that caused it, in the same transaction.
 

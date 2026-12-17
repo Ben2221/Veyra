@@ -25,6 +25,7 @@ flowchart TB
     GW --> Order
     GW --> Payment
     GW --> Fulfillment
+    GW --> Notification
     GW --> Analytics
 
     Order -.-> Kafka{{"Kafka"}}
@@ -63,6 +64,7 @@ Solid lines are synchronous HTTP or SMTP. Dotted lines are asynchronous.
 The brief gives some responsibilities to two services. Each needs one owner.
 
 - **Warehouse allocation.** The brief places allocation in Fulfillment. Veyra runs it in **Inventory**, at reservation time, because stock is reserved at a specific warehouse. Choosing the warehouse later could pick one that holds no reserved stock. Fulfillment publishes capacity in `WarehouseUpdated`, and the allocator uses it. See [ADR 0005](adr/0005-allocate-warehouse-at-reservation.md).
+- **Analytics.** The brief's phases do not mention it. It is built in Phase 6, because the admin dashboard of Phase 7 needs its reports.
 - **Stock transfers.** Inventory owns them because they change quantities. Fulfillment staff call the Inventory API.
 - **Warehouse records.** Fulfillment owns names, addresses and capacity. `GET /warehouses/{id}/inventory` belongs to Inventory because it returns stock.
 
@@ -147,7 +149,7 @@ Every servlet service uses `platform-common` for errors, correlation IDs, token 
 | Risk | Consequence | Mitigation |
 |---|---|---|
 | Free support for Spring Boot 4.1 ends on 2027-07-31 | Known vulnerabilities would stay open | Plan the move to a later 4.x release before then ([ADR 0011](adr/0011-spring-boot-version.md)) |
-| Ten JVMs plus Kafka on one laptop | The full stack may exceed the memory WSL 2 gets by default, which is half of the machine | Memory limits on every container. Measured in Phase 5: 3.5 GiB for the infrastructure and seven services |
+| Ten JVMs plus Kafka on one laptop | The full stack may exceed the memory WSL 2 gets by default, which is half of the machine | Memory limits on every container. Measured in Phase 6: 4.7 GiB for the infrastructure and all ten services |
 | A popular SKU is one database row | Reservations for it are serialised | Accepted. [inventory-concurrency.md](inventory-concurrency.md#throughput-limit) describes the next step |
 | A stuck saga | Stock or money stays held | Deadlines on every waiting step, an alert for orders that need attention, and [operator tools](saga-pattern.md#operator-recovery) |
 | Only a simulated payment provider exists | Veyra cannot take real payments, and a real provider may behave differently | The provider is behind one interface ([ADR 0009](adr/0009-payment-provider.md)). The service refuses to start in production |
