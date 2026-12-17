@@ -128,12 +128,12 @@ class SimulatorProvider implements PaymentProvider {
                 throw new ProviderUnavailableException("The provider sent an empty answer", null);
             }
             return answer;
-        } catch (HttpClientErrorException.TooManyRequests | HttpClientErrorException.RequestTimeout
-                | HttpClientErrorException.Unauthorized e) {
-            // A wrong API key is our mistake and must not end anybody's payment.
-            throw new ProviderUnavailableException(e.getMessage(), e);
         } catch (HttpClientErrorException e) {
-            throw new ProviderRejectedException(e.getMessage(), e);
+            throw switch (e.getStatusCode().value()) {
+                // A wrong API key is our mistake and must not end anybody's payment. The others are temporary.
+                case 401, 403, 408, 429 -> new ProviderUnavailableException(e.getMessage(), e);
+                default -> new ProviderRejectedException(e.getMessage(), e);
+            };
         } catch (RestClientException e) {
             throw new ProviderUnavailableException(e.getMessage(), e);
         }
