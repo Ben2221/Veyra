@@ -44,6 +44,8 @@ class MessagingIT {
     @Autowired
     TestApplication.Listener listener;
     @Autowired
+    DeadLetters deadLetters;
+    @Autowired
     JdbcClient jdbc;
     @Autowired
     PlatformTransactionManager transactions;
@@ -206,6 +208,26 @@ class MessagingIT {
     }
 
     @Test
+    void replaysDeadLettersOnce() {
+        UUID hopeless = UUID.randomUUID();
+        // Fails for the first delivery and five retries, and succeeds afterwards.
+        commit(new Payload(order, 6));
+        commit(new Payload(hopeless, Integer.MAX_VALUE));
+        publisher.publishBatch();
+        await().atMost(TIMEOUT).until(() -> deadLetterKeys().containsAll(List.of(order, hopeless)));
+
+        // Listing changes nothing.
+        assertThat(deadLetterKeys()).contains(order, hopeless);
+        DeadLetters.Replay replay;
+        do {
+            replay = deadLetters.replay(UUID.randomUUID());
+            assertThat(replay.succeeded() + replay.failed()).isPositive();
+        } while (replay.remaining() > 0);
+        assertThat(effects(order)).isEqualTo(1);
+        assertThat(deadLetterKeys()).contains(hopeless).doesNotContain(order);
+    }
+
+    @Test
     void unreadableMessagesAreNotRetried() {
         String envelope = """
                 {"eventId": "%s", "eventType": "OrderConfirmed", "eventVersion": %d, "aggregateId": "%s",
@@ -238,6 +260,10 @@ class MessagingIT {
 
         awaitEffects(order);
         assertThat(TestKafka.values(TestApplication.DEAD_LETTERS, order)).isEmpty();
+    }
+
+    private List<UUID> deadLetterKeys() {
+        return deadLetters.list().stream().map(letter -> UUID.fromString(letter.key())).toList();
     }
 
     private void commit(Payload payload) {

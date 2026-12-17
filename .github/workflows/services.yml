@@ -26,10 +26,10 @@ jobs:
           cache-dependency-path: services/**/pom.xml
       - name: Compile and run unit tests
         working-directory: services
-        run: mvn -B -ntp install -DskipITs
+        run: mvn -s maven-settings.xml -B -ntp install -DskipITs
       - name: Run integration tests
         working-directory: services
-        run: mvn -B -ntp verify -fae
+        run: mvn -s maven-settings.xml -B -ntp verify -fae
       - name: Summarise test results
         if: always()
         run: python3 scripts/summarise_tests.py
@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      SERVICES: api-gateway identity-service catalog-service cart-service inventory-service order-service
+      SERVICES: api-gateway identity-service catalog-service cart-service inventory-service order-service payment-service
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Build images

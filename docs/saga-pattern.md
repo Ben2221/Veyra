@@ -1,6 +1,6 @@
 # Order saga, outbox and failure handling
 
-**Status:** the reservation step, its compensation, the deadlines, the outbox, deduplication and dead letter topics are implemented. Payment follows in Phase 5 and fulfillment in Phase 6. Until payment exists, an order stops at `INVENTORY_RESERVED`. When the 15 minute payment window ends, it becomes `FAILED` with reason `PAYMENT_EXPIRED` and its stock is released.
+**Status:** everything up to `CONFIRMED` is implemented, with every compensation that involves stock and payment, the deadlines and the operator tools. Fulfillment follows in Phase 6; until then the process ends when an order is confirmed, and `CancelFulfillment` is not sent. The only payment provider so far is the simulator ([ADR 0009](adr/0009-payment-provider.md)).
 
 The Order Service orchestrates the saga. It stores the current step in `order_sagas`, sends commands over Kafka and reacts to the replies. [ADR 0002](adr/0002-orchestrated-saga-over-kafka.md) explains why orchestration was chosen over choreography.
 
@@ -52,6 +52,7 @@ If the hold has expired, Inventory tries to take the stock again in the same tra
 | Not enough stock | Nothing to undo | `FAILED` |
 | Payment fails for good | `ReleaseInventory` | `FAILED` |
 | Paid, but the stock was lost | `RefundPayment` | `REFUNDED` |
+| The provider refuses to create the payment | `ReleaseInventory` | `FAILED` |
 | Cancelled before a payment was requested | `ReleaseInventory` | `CANCELLED` |
 | Cancelled while payment is open | `CancelPayment`, then `ReleaseInventory`; also `RefundPayment` if it had succeeded | `CANCELLED` or `REFUNDED` |
 | Cancelled after confirmation, not shipped | `CancelFulfillment`, then `ReleaseInventory` and `RefundPayment` | `REFUNDED` |
@@ -59,6 +60,10 @@ If the hold has expired, Inventory tries to take the stock again in the same tra
 | Refund fails | Retry, then flag for an operator | Stays `REFUND_PENDING` |
 
 One declined card is not a failed payment. The customer can try another card until the payment window closes.
+
+When a paid order is cancelled, `ReleaseInventory` and `RefundPayment` are sent in the same transaction, and the saga waits only for the refund. Inventory cannot refuse the release, and a technical failure there ends in a dead letter, which raises an alert. The customer's money does not wait for it.
+
+A payment that succeeds for an order that has already failed should be impossible, because an order fails only after the provider has closed its payment. If it happens anyway, the message goes to the dead letter topic, because ignoring it would hide that somebody paid for nothing.
 
 ## Payment timeout
 
@@ -89,6 +94,22 @@ sequenceDiagram
 
 A timeout means "unknown", not "failed". Releasing stock on a timeout alone could sell the goods of a customer who has paid. Asking the provider to cancel settles the question, because afterwards the payment can no longer succeed.
 
+A customer's cancellation takes the same way: the saga closes the payment first and releases the stock afterwards.
+
+## Inside the Payment Service
+
+No transaction stays open while the service waits for the provider, so every call has three parts:
+
+1. A transaction claims one due row with `FOR UPDATE SKIP LOCKED` and already schedules its next attempt.
+2. The provider is called without a transaction. The ID of the payment or refund is the idempotency key, so a repeated call has no second effect.
+3. A transaction locks the payment, records the answer and writes the event to the outbox.
+
+After a crash between these parts, the row becomes due again. An unreachable provider leads to another attempt after 15 seconds, then 30, and so on up to 8 minutes. Creating and cancelling a payment is tried without limit. A refund is given up after 10 attempts, about 40 minutes, because an operator can then make it by hand.
+
+**Webhooks** are checked, stored and answered at once, and processed by a job. The primary key makes a repeated webhook harmless. A webhook that contradicts what Veyra knows, such as a success with a different amount, is tried 10 times and then raises an alert.
+
+**Reconciliation:** webhooks can be lost. The service therefore asks the provider every 60 seconds about each open payment and each refund in progress. Webhooks make the result fast; reconciliation makes it certain.
+
 ## Deadlines
 
 Each handler first locks the order's row. Replies, cancellations and deadlines for one order therefore act one after another, and each decides by the status it finds. The deadline job takes the same lock first, so the two cannot deadlock.
@@ -101,7 +122,7 @@ A scheduled job in the Order Service checks every 5 seconds for sagas past their
 | Customer payment | 15 min | Send `CancelPayment` |
 | Reply to `CancelPayment` | 2 min | Resend, with increasing delay, until answered. Alert after 5 attempts |
 | Reply to `CancelFulfillment` | 2 min | Resend. After 5 attempts, set `needs_attention` |
-| `RefundCompleted` | 24 h | Set `needs_attention` |
+| `RefundCompleted` | 24 h, or an earlier `RefundFailed` | Set `needs_attention` |
 
 A late reply still continues the saga and clears `needs_attention`. If a resent `ReserveInventory` succeeds after the order has already failed or been cancelled, the saga releases the stock again.
 
@@ -152,7 +173,7 @@ flowchart LR
 
 If `ReleaseInventory` still arrives before `ReserveInventory`, for example after a dead letter replay, Inventory stores a released reservation for that order. The late reserve finds it and is refused, so no stock is stranded. Payment does the same when `CancelPayment` arrives first.
 
-**Dead letter topics** are named `<topic>.<consumer>.dlt`. The consumer is part of the name because each group fails independently, and a replay must reach only the group that failed. They keep messages for 14 days. Replaying is a manual operator action after the cause is fixed, and is safe because consumers deduplicate.
+**Dead letter topics** are named `<topic>.<consumer>.dlt`. The consumer is part of the name because each group fails independently, and a replay must reach only the group that failed. They keep messages for 14 days. Replaying is a manual operator action after the cause is fixed, and is safe because consumers deduplicate. See [operator recovery](#operator-recovery).
 
 The implementation of all this is the library `services/platform-messaging`.
 
@@ -164,11 +185,24 @@ The implementation of all this is the library `services/platform-messaging`.
 | Reserve stock | Order ID | `UNIQUE (order_id)` on reservations |
 | Initiate payment | Order ID | `UNIQUE (order_id)` on payments, plus the provider's idempotency key |
 | Webhook | Provider event ID | Primary key `(provider, provider_event_id)` |
-| Refund | Refund ID | Primary key, plus the provider's idempotency key |
+| Refund | Refund ID, chosen by the saga | Primary key, plus the provider's idempotency key |
 | Any message | `eventId` per consumer | Primary key `(consumer, event_id)` |
 
 Two simultaneous order requests with one key are settled by the database. The second insert waits for the first transaction, then finds the key and returns the original order.
 
 ## Operator recovery
 
-Sagas with `needs_attention` and messages in dead letter topics both raise alerts. An operator can resend the current step, replay a dead letter, or record a refund that was made in the provider's dashboard. Each action is written to the audit log. These tools are built in Phase 5. Until then, `GET /admin/orders?needsAttention=true` lists the affected orders.
+Orders that need attention, dead letters, a silent provider and failed webhooks raise alerts. These tools are for administrators, and each action is written to the audit log of the service.
+
+| Situation | Tool |
+|---|---|
+| Find orders that stopped | `GET /admin/orders?needsAttention=true` |
+| A service did not answer, or a refund failed, and the cause is repaired | `POST /admin/orders/{id}/retry` sends the command of the current step again |
+| Messages in a dead letter topic | `GET /admin/dead-letters/{service}` lists them, and `POST /admin/dead-letters/{service}/replay` processes up to 100 again |
+| The provider rejects a refund, and the money was returned in its dashboard | `POST /admin/payments/{id}/refunds/{refundId}/record` with the provider's reference completes the refund |
+
+A retried refund keeps its refund ID. Payment sends it to the provider under a new idempotency key only if the provider has reported the earlier attempt as failed. If the provider never answered, the key stays the same, because the first refund may exist after all.
+
+A replay hands each message directly to the listener of the service that had failed. Sending it to the original topic again would also reach every other service. A message that fails again goes to the end of the dead letter topic. The offset of the consumer group `<service>.replay` marks what was dealt with. Kafka forgets that offset after 7 days without a replay; older letters then appear again, and replaying them changes nothing because of deduplication. Cart has no database, so its replays appear only in its log.
+
+There is no tool yet for parked outbox messages and failed webhooks. Both need a correction in the database.

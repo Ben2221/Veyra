@@ -15,6 +15,30 @@ services:
       # Adds two warehouses and stock for the sample products.
       SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
 
+  payment-service:
+    environment:
+      VEYRA_PAYMENT_PROVIDER: simulator
+      VEYRA_PAYMENT_SIMULATOR_URL: http://payment-simulator:8095
+      VEYRA_PAYMENT_SIMULATOR_APIKEY: ${SIMULATOR_API_KEY:?run scripts/init-env.sh}
+      VEYRA_PAYMENT_SIMULATOR_WEBHOOKSECRET: ${SIMULATOR_WEBHOOK_SECRET:?run scripts/init-env.sh}
+
+  # Stands in for a payment provider. Anyone can "pay" with it, so it must never reach production.
+  payment-simulator:
+    image: veyra/payment-simulator:local
+    build:
+      context: services
+      dockerfile: payment-simulator/Dockerfile
+    restart: unless-stopped
+    environment:
+      # Opened by the customer's browser.
+      SIMULATOR_PUBLIC_URL: http://localhost:${PAYMENT_SIMULATOR_HOST_PORT:-8095}
+      SIMULATOR_WEBHOOK_URL: http://api-gateway:8080/api/v1/payments/webhooks
+      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:?run scripts/init-env.sh}
+      SIMULATOR_WEBHOOK_SECRET: ${SIMULATOR_WEBHOOK_SECRET:?run scripts/init-env.sh}
+    ports: ["127.0.0.1:${PAYMENT_SIMULATOR_HOST_PORT:-8095}:8095"]
+    networks: [data]
+    mem_limit: 128m
+
   postgres:
     ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"]
 

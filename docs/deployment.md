@@ -2,7 +2,7 @@
 
 ## Development
 
-Requirements: Docker Engine with Compose v2, and Bash with `curl`. On Windows, use WSL 2 or Git Bash. The stack uses about 3 GiB shortly after starting; the container limits add up to about 7.9 GB. The first start builds the services, which takes several minutes. Java and Maven are not needed for that.
+Requirements: Docker Engine with Compose v2, and Bash with `curl`. On Windows, use WSL 2 or Git Bash. The stack uses about 3.5 GiB shortly after starting; the container limits add up to about 8.5 GB. The first start builds the services, which takes several minutes. Java and Maven are not needed for that.
 
 ```bash
 scripts/init-env.sh        # creates .env with random secrets
@@ -19,6 +19,7 @@ scripts/verify-messages.sh # tests the messages this caused; needs Python with j
 | Prometheus | http://localhost:9090 | None |
 | Kafka UI | http://localhost:8090 | None |
 | Mailpit | http://localhost:8025 | None |
+| Payment simulator | http://localhost:8095 | Client secret of a payment |
 | Tempo | http://localhost:3200 | None; use Grafana |
 | PostgreSQL | `localhost:5433` | `veyra_<service>` and its password |
 | Redis cache, cart | `localhost:6379`, `localhost:6380` | Password only |
@@ -35,6 +36,7 @@ Stop with `docker compose down`. Adding `-v` also **deletes all data**.
 - **Password authentication fails after recreating `.env`:** PostgreSQL keeps the passwords from its first start. Restore the old `.env`, or reset with `docker compose down -v`.
 - **`bad interpreter` or `\r` errors:** a script has Windows line endings. `.gitattributes` prevents this in a fresh clone.
 - **`kafka-init` shows `Exited (0)`:** this is correct. It creates the topics and stops.
+- **`payment-service` restarts again and again:** no payment provider is configured. The development overlay sets the simulator; check that `compose.override.yaml` is used.
 - **Orders stay `PENDING`:** check that Inventory runs, then the alerts in Prometheus and the topics ending in `.dlt` in Kafka UI.
 
 ## Topology
@@ -69,7 +71,9 @@ flowchart TB
 docker compose -f compose.yaml -f compose.prod.yaml up -d
 ```
 
-This publishes no ports, isolates the data network, rotates logs and always restarts containers. It suits a demonstration server. One host is still a single point of failure, and it becomes reachable only when Nginx and the gateway are added.
+This publishes no ports, isolates the data network, rotates logs and always restarts containers. It suits a demonstration server. One host is still a single point of failure, and it becomes reachable only when Nginx is added.
+
+**Orders cannot be paid in this setup.** The Payment Service refuses to start in production until a real provider is implemented ([ADR 0009](adr/0009-payment-provider.md)). The other services run without it.
 
 ## Cloud requirements
 

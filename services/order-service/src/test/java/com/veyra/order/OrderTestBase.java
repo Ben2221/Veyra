@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.veyra.order.application.OrderSagaService;
 import com.veyra.test.TestContainers;
 import com.veyra.test.TestIdentity;
 import com.veyra.test.TestKafka;
@@ -24,7 +25,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** The tests play Inventory's part on Kafka. The deadline job is idle; tests call it themselves. */
+/** The tests play the parts of Inventory and Payment on Kafka. The deadline job is idle; tests call it themselves. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "veyra.order.deadline-check-interval=PT1H", "veyra.outbox.interval=50ms",
         "veyra.messaging.retry-interval=10ms"})
@@ -32,6 +33,8 @@ abstract class OrderTestBase {
 
     static final String COMMANDS = "veyra.inventory.commands";
     static final String REPLIES = "veyra.inventory.events";
+    static final String PAYMENT_COMMANDS = "veyra.payment.commands";
+    static final String PAYMENT_REPLIES = "veyra.payment.events";
     static final String EVENTS = "veyra.order.events";
     static final StubShop SHOP = new StubShop();
 
@@ -39,6 +42,8 @@ abstract class OrderTestBase {
     int port;
     @Autowired
     JdbcClient jdbc;
+    @Autowired
+    OrderSagaService saga;
 
     final UUID customerId = UUID.randomUUID();
     final String token = TestIdentity.token(customerId, "CUSTOMER");
@@ -108,8 +113,16 @@ abstract class OrderTestBase {
 
     /** @return the event ID */
     static UUID reply(UUID order, String type, String payload) {
+        return send(REPLIES, order, type, payload);
+    }
+
+    static UUID paymentReply(UUID order, String type, String payload) {
+        return send(PAYMENT_REPLIES, order, type, payload);
+    }
+
+    private static UUID send(String topic, UUID order, String type, String payload) {
         UUID eventId = UUID.randomUUID();
-        TestKafka.send(REPLIES, order, """
+        TestKafka.send(topic, order, """
                 {"eventId": "%s", "eventType": "%s", "eventVersion": 1, "aggregateId": "%s",
                  "occurredAt": "2026-12-17T10:00:00Z", "correlationId": "%s", "causationId": null,
                  "payload": %s}
@@ -130,10 +143,48 @@ abstract class OrderTestBase {
                 """.formatted(order));
     }
 
-    static void replyReleased(UUID order, String reason) {
-        reply(order, "InventoryReleased", """
+    static UUID replyReleased(UUID order, String reason) {
+        return reply(order, "InventoryReleased", """
                 {"orderId": "%s", "reservationId": null, "reason": "%s"}
                 """.formatted(order, reason));
+    }
+
+    static UUID replyInitiated(UUID order, UUID payment) {
+        return paymentReply(order, "PaymentInitiated", """
+                {"orderId": "%s", "paymentId": "%s", "provider": "simulator",
+                 "amount": {"amountMinor": 6500, "currency": "USD"}}
+                """.formatted(order, payment));
+    }
+
+    static UUID replyPaid(UUID order, UUID payment) {
+        return paymentReply(order, "PaymentSucceeded", """
+                {"orderId": "%s", "paymentId": "%s", "amount": {"amountMinor": 6500, "currency": "USD"},
+                 "paidAt": "2026-12-17T10:00:00Z"}
+                """.formatted(order, payment));
+    }
+
+    static UUID replyPaymentFailed(UUID order, String reason) {
+        return paymentReply(order, "PaymentFailed", """
+                {"orderId": "%s", "paymentId": null, "reason": "%s"}
+                """.formatted(order, reason));
+    }
+
+    void makeOverdue(UUID order) {
+        jdbc.sql("""
+                update order_sagas set deadline_at = now() - interval '1 second'
+                where order_id = :order and deadline_at is not null
+                """).param("order", order).update();
+    }
+
+    void advanceOverdue() {
+        while (saga.advanceNextOverdue()) {
+            // Each call handles one.
+        }
+    }
+
+    String step(UUID order) {
+        return jdbc.sql("select step from order_sagas where order_id = :order").param("order", order)
+                .query(String.class).single();
     }
 
     /** Waits until every reply sent so far about the order was handled. */

@@ -42,6 +42,7 @@ class GatewayIT {
         registry.add("veyra.services.inventory", GatewayIT::backendUrl);
         registry.add("veyra.services.order", GatewayIT::backendUrl);
         // Nothing listens here.
+        registry.add("veyra.services.payment", () -> "http://localhost:1");
         registry.add("veyra.services.catalog", () -> "http://localhost:1");
     }
 
@@ -101,6 +102,18 @@ class GatewayIT {
         given().auth().oauth2(manager).when().get("/api/v1/admin/customers").then().statusCode(403);
         given().auth().oauth2(TestIdentity.token(UUID.randomUUID(), "CUSTOMER"))
                 .when().get("/api/v1/admin/inventory/transfers").then().statusCode(403);
+    }
+
+    /** In this test the Order Service answers and the Payment Service does not. */
+    @Test
+    void sendsRefundsToTheOrderServiceAndOtherPaymentRequestsToPayment() {
+        String admin = TestIdentity.token(UUID.randomUUID(), "ADMIN");
+        given().auth().oauth2(admin).when().post("/api/v1/payments/" + UUID.randomUUID() + "/refund")
+                .then().statusCode(200);
+        given().auth().oauth2(admin).when().get("/api/v1/admin/payments").then().statusCode(503);
+        given().when().get("/api/v1/payments/" + UUID.randomUUID()).then().statusCode(401);
+        // A webhook has no token but must get through.
+        given().when().post("/api/v1/payments/webhooks").then().statusCode(503);
     }
 
     @Test

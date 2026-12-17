@@ -23,7 +23,7 @@ class TestApplication {
     record Payload(@NotNull UUID orderId, int failures) {
     }
 
-    static class Listener {
+    static class Listener implements TopicListener {
 
         final Map<UUID, Integer> deliveries = new ConcurrentHashMap<>();
         private final MessageDispatcher dispatcher;
@@ -36,8 +36,14 @@ class TestApplication {
             this.handlers = Map.of("OrderConfirmed", inbox.once(this::handle));
         }
 
+        @Override
+        public String topic() {
+            return TOPIC;
+        }
+
+        @Override
         @KafkaListener(topics = TOPIC)
-        void receive(ConsumerRecord<String, String> record) {
+        public void receive(ConsumerRecord<String, String> record) {
             dispatcher.dispatch(record, handlers);
         }
 

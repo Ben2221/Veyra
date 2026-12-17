@@ -15,6 +15,7 @@ class SecurityConfiguration {
         return http
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/actuator/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/api/v1/admin/dead-letters/**").hasRole("ADMIN")
                         .anyRequest().hasAnyRole("ADMIN", "WAREHOUSE_MANAGER"))
                 .build();
     }

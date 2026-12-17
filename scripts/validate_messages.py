@@ -16,6 +16,8 @@ MESSAGES = Path(__file__).resolve().parent.parent / "contracts" / "messages"
 EXPECTED = {
     "ReserveInventory", "ReleaseInventory", "InventoryReserved", "InventoryReservationFailed",
     "InventoryReleased", "StockLevelChanged", "OrderCreated", "OrderCancelled", "OrderFailed",
+    "InitiatePayment", "CancelPayment", "RefundPayment", "PaymentInitiated", "PaymentSucceeded", "PaymentFailed",
+    "RefundInitiated", "RefundCompleted", "CommitReservation", "InventoryCommitted", "OrderConfirmed",
 }
 
 

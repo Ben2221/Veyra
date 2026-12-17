@@ -7,7 +7,7 @@ FROM maven:3.9.16-eclipse-temurin-25 AS build
 WORKDIR /build
 COPY . .
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -ntp package -DskipTests
+    mvn -s maven-settings.xml -B -ntp package -DskipTests
 
 FROM eclipse-temurin:25.0.5.1_2-jre-alpine
 RUN apk upgrade --no-cache && adduser -S -H -u 10001 veyra

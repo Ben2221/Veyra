@@ -28,6 +28,11 @@ services:
     <<: *hardening
   order-service:
     <<: *hardening
+  # Refuses to start until a real payment provider exists.
+  payment-service:
+    <<: *hardening
+    environment:
+      SPRING_PROFILES_ACTIVE: production
   postgres:
     <<: *hardening
   redis-cache:

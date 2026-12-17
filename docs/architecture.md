@@ -140,16 +140,17 @@ Application services use Spring Boot 4.1 and Java 25; see [ADR 0011](adr/0011-sp
 | Resilience4j | 2.3.0 | Circuit breaker; version managed by Spring Cloud |
 | lz4-java, snappy-java | 1.11.4, 1.1.10.9 | Override the versions that kafka-clients 4.2.2 brings, which have high vulnerabilities |
 
-Every servlet service uses `platform-common` for errors, correlation IDs, token checks and audit records. The gateway is reactive and does not. Services that use Kafka add `platform-messaging` for the outbox, deduplication and dead letters.
+Every servlet service uses `platform-common` for errors, correlation IDs, token checks and audit records. The gateway is reactive and does not. Services that use Kafka add `platform-messaging` for the outbox, deduplication and dead letters. `payment-simulator` is a development tool and not one of the ten services.
 
 ## Risks
 
 | Risk | Consequence | Mitigation |
 |---|---|---|
 | Free support for Spring Boot 4.1 ends on 2027-07-31 | Known vulnerabilities would stay open | Plan the move to a later 4.x release before then ([ADR 0011](adr/0011-spring-boot-version.md)) |
-| Ten JVMs plus Kafka on one laptop | The full stack may exceed the memory WSL 2 gets by default, which is half of the machine | Memory limits on every container. Measured in Phase 4: 3 GiB for the infrastructure and six services |
+| Ten JVMs plus Kafka on one laptop | The full stack may exceed the memory WSL 2 gets by default, which is half of the machine | Memory limits on every container. Measured in Phase 5: 3.5 GiB for the infrastructure and seven services |
 | A popular SKU is one database row | Reservations for it are serialised | Accepted. [inventory-concurrency.md](inventory-concurrency.md#throughput-limit) describes the next step |
-| A stuck saga | Stock or money stays held | Deadlines on every waiting step, an alert for orders that need attention, and an operator action |
+| A stuck saga | Stock or money stays held | Deadlines on every waiting step, an alert for orders that need attention, and [operator tools](saga-pattern.md#operator-recovery) |
+| Only a simulated payment provider exists | Veyra cannot take real payments, and a real provider may behave differently | The provider is behind one interface ([ADR 0009](adr/0009-payment-provider.md)). The service refuses to start in production |
 | Single local Kafka broker | No tolerance for broker loss | Development only. Production uses three brokers; see [deployment.md](deployment.md) |
 | Repeated infrastructure code (outbox, deduplication) in many services | Drift and repeated bugs | One small shared library containing only technical code, never domain types |
 | Scope: ten services and two frontends | An unfinished platform | Each phase ends in something that works; later phases do not start early |

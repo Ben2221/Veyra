@@ -28,8 +28,12 @@ public class OrderViews {
             String contactEmail, Address shippingAddress, List<Change> history, Instant createdAt) {
     }
 
-    /** @param needsAttention true if the process stopped because a service did not reply */
-    public record AdminDetail(UUID customerId, OrderSaga.Step sagaStep, boolean needsAttention, Detail order) {
+    /**
+     * @param needsAttention true if the process needs an operator
+     * @param refundId       null, like {@code paymentId}, until there is one
+     */
+    public record AdminDetail(UUID customerId, OrderSaga.Step sagaStep, boolean needsAttention, UUID paymentId,
+            UUID refundId, Detail order) {
     }
 
     private final OrderRepository orders;
@@ -51,7 +55,8 @@ public class OrderViews {
     public AdminDetail forAdministrator(UUID orderId) {
         Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("The order"));
         OrderSaga saga = sagas.findById(orderId).orElseThrow();
-        return new AdminDetail(order.getCustomerId(), saga.getStep(), saga.needsAttention(), describe(order));
+        return new AdminDetail(order.getCustomerId(), saga.getStep(), saga.needsAttention(),
+                saga.getPaymentId(), saga.getRefundId(), describe(order));
     }
 
     private static Detail describe(Order order) {

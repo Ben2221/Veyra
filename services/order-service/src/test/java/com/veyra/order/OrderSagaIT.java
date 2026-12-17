@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 
-import com.veyra.order.application.OrderSagaService;
 import com.veyra.test.TestIdentity;
 import com.veyra.test.TestKafka;
 import io.restassured.path.json.JsonPath;
@@ -14,12 +13,9 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 
+/** From placing an order until its stock is reserved, or is not. */
 class OrderSagaIT extends OrderTestBase {
-
-    @Autowired
-    OrderSagaService saga;
 
     @Test
     void reservesStock() {
@@ -47,24 +43,6 @@ class OrderSagaIT extends OrderTestBase {
         cancel(order).then().statusCode(409).body("code", equalTo("INVALID_ORDER_STATE"));
     }
 
-    @Test
-    void cancelsOnlyOnceTheStockIsReleased() {
-        UUID order = placeOrder();
-        replyReserved(order);
-        awaitStatus(order, "INVENTORY_RESERVED");
-
-        cancel(order).then().statusCode(202).body("status", equalTo("CANCELLATION_PENDING"));
-        cancel(order).then().statusCode(202).body("status", equalTo("CANCELLATION_PENDING"));
-        awaitMessages(COMMANDS, order, "ReserveInventory", "ReleaseInventory");
-
-        replyReleased(order, "ORDER_CANCELLED");
-        awaitStatus(order, "CANCELLED");
-        cancel(order).then().statusCode(202).body("status", equalTo("CANCELLED"));
-        JsonPath event = awaitMessages(EVENTS, order, "OrderCreated", "OrderCancelled").getLast();
-        assertThat(event.getString("payload.requestedBy")).isEqualTo("CUSTOMER");
-        assertThat(event.getString("causationId")).isNotNull();
-    }
-
     /** The reservation was still on its way when the customer cancelled. */
     @Test
     void aReservationDoesNotUndoACancellation() {
@@ -90,33 +68,15 @@ class OrderSagaIT extends OrderTestBase {
             }
             awaitProcessed(eventId);
             assertThat(order(order).getString("status")).isEqualTo("CANCELLATION_PENDING");
-            awaitMessages(COMMANDS, order, "ReserveInventory", "ReleaseInventory");
+            // Once a payment may exist, it must be closed before the stock is released.
+            if (step(order).equals("CLOSING_PAYMENT")) {
+                awaitMessages(PAYMENT_COMMANDS, order, "InitiatePayment", "CancelPayment");
+                awaitMessages(COMMANDS, order, "ReserveInventory");
+            } else {
+                awaitMessages(COMMANDS, order, "ReserveInventory", "ReleaseInventory");
+                assertThat(messages(PAYMENT_COMMANDS, order)).isEmpty();
+            }
         }
-    }
-
-    @Test
-    void anUnpaidOrderFailsAndReturnsItsStock() {
-        UUID order = placeOrder();
-        replyReserved(order);
-        awaitStatus(order, "INVENTORY_RESERVED");
-        // The hold ran out at Inventory. That alone does not end the order.
-        replyReleased(order, "EXPIRED");
-
-        makeOverdue(order);
-        advanceOverdue();
-
-        assertThat(order(order).getString("status")).isEqualTo("FAILED");
-        assertThat(awaitMessages(EVENTS, order, "OrderCreated", "OrderFailed").getLast()
-                .getString("payload.reason")).isEqualTo("PAYMENT_EXPIRED");
-        List<JsonPath> commands = awaitMessages(COMMANDS, order, "ReserveInventory", "ReleaseInventory");
-        assertThat(commands.getLast().getString("payload.reason")).isEqualTo("PAYMENT_FAILED");
-        // The deadline job continues the flow that the customer's request began.
-        assertThat(commands.getLast().getString("correlationId"))
-                .isEqualTo(commands.getFirst().getString("correlationId"));
-
-        replyReleased(order, "PAYMENT_FAILED");
-        await().atMost(Duration.ofSeconds(30)).until(() -> step(order).equals("DONE"));
-        assertThat(order(order).getString("status")).isEqualTo("FAILED");
     }
 
     @Test
@@ -160,23 +120,5 @@ class OrderSagaIT extends OrderTestBase {
         replyReserved(unknown);
         await().atMost(Duration.ofSeconds(30)).until(() ->
                 TestKafka.values(REPLIES + ".order.dlt", unknown).size() == 1);
-    }
-
-    private void makeOverdue(UUID order) {
-        jdbc.sql("""
-                update order_sagas set deadline_at = now() - interval '1 second'
-                where order_id = :order and deadline_at is not null
-                """).param("order", order).update();
-    }
-
-    private void advanceOverdue() {
-        while (saga.advanceNextOverdue()) {
-            // Each call handles one.
-        }
-    }
-
-    private String step(UUID order) {
-        return jdbc.sql("select step from order_sagas where order_id = :order").param("order", order)
-                .query(String.class).single();
     }
 }

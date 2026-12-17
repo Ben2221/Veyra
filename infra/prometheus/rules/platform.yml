@@ -40,4 +40,20 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $value }} order(s) got no reply from another service"
+          summary: "{{ $value }} order(s) need an operator"
+
+  - name: payments
+    rules:
+      - alert: PaymentProviderSilent
+        expr: veyra_provider_stuck > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The payment provider has not answered several times about {{ $value }} payment(s) or refund(s)"
+      - alert: WebhookFailed
+        expr: veyra_webhooks_failed > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value }} webhook(s) contradict what Veyra knows about a payment"

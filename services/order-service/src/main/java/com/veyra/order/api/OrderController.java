@@ -61,7 +61,10 @@ class OrderController {
         return views.forCustomer(customerId(token), id);
     }
 
-    /** Only requests the cancellation: the order is cancelled once Inventory has released its stock. */
+    /**
+     * Only requests the cancellation: the order is cancelled once it can no longer be paid and its
+     * stock is released. If it was already paid, the money is refunded.
+     */
     @PostMapping("/{id}/cancel")
     @ResponseStatus(HttpStatus.ACCEPTED)
     OrderViews.Detail cancel(@AuthenticationPrincipal Jwt token, @PathVariable UUID id) {

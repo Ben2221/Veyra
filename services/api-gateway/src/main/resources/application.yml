@@ -37,19 +37,24 @@ spring:
             - id: catalog
               uri: ${veyra.services.catalog}
               predicates:
-                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/admin/products/**,/api/v1/admin/categories/**
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/admin/products/**,/api/v1/admin/categories/**,/api/v1/admin/dead-letters/catalog/**
             - id: cart
               uri: ${veyra.services.cart}
               predicates:
-                - Path=/api/v1/cart/**
+                - Path=/api/v1/cart/**,/api/v1/admin/dead-letters/cart/**
             - id: inventory
               uri: ${veyra.services.inventory}
               predicates:
-                - Path=/api/v1/inventory/**,/api/v1/warehouses/*/inventory,/api/v1/admin/inventory/**
+                - Path=/api/v1/inventory/**,/api/v1/warehouses/*/inventory,/api/v1/admin/inventory/**,/api/v1/admin/dead-letters/inventory/**
             - id: order
               uri: ${veyra.services.order}
               predicates:
-                - Path=/api/v1/orders/**,/api/v1/admin/orders/**
+                # Must come before the payment route: the Order Service decides about refunds.
+                - Path=/api/v1/orders/**,/api/v1/admin/orders/**,/api/v1/payments/*/refund,/api/v1/admin/dead-letters/order/**
+            - id: payment
+              uri: ${veyra.services.payment}
+              predicates:
+                - Path=/api/v1/payments/**,/api/v1/admin/payments/**,/api/v1/admin/dead-letters/payment/**
 
 veyra:
   services:
@@ -58,6 +63,7 @@ veyra:
     cart: http://localhost:8083
     inventory: http://localhost:8084
     order: http://localhost:8085
+    payment: http://localhost:8086
   gateway:
     allowed-origins: http://localhost:5173
     # 50 requests per second, with bursts of 100.

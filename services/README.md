@@ -1,6 +1,6 @@
 # Backend services
 
-The API Gateway, Identity, Catalog, Cart, Inventory and Order exist. The others follow in later phases. Responsibilities and ports are listed in [architecture.md](../docs/architecture.md#services).
+The API Gateway, Identity, Catalog, Cart, Inventory, Order and Payment exist. The others follow in later phases. Responsibilities and ports are listed in [architecture.md](../docs/architecture.md#services).
 
 ## Layout
 
@@ -10,6 +10,7 @@ services/
   platform-common/           Technical code only: errors, security, audit, calls to other services
   platform-messaging/        Technical code only: outbox, deduplication, dead letters, tracing through Kafka
   platform-test/             Containers, Kafka access and tokens for integration tests
+  payment-simulator/         Stands in for a payment provider in development and tests
   api-gateway/
   identity-service/
   catalog-service/
@@ -22,9 +23,9 @@ services/
   analytics-service/
 ```
 
-Run everything with `mvn verify` in this directory. That needs Java 25, Maven and Docker.
+Run everything with `mvn verify` in this directory. CI and the Dockerfiles add `-s maven-settings.xml`, which downloads from a mirror of Maven Central. That needs Java 25, Maven and Docker.
 
-Most services so far are organised by feature (`account`, `session`, `product`, `stock`, `reservation`). Inventory uses plain SQL instead of JPA, because its correctness lies in single statements, locks and savepoints that must be visible. Order, with its larger domain, uses layers:
+Most services so far are organised by feature (`account`, `session`, `product`, `stock`, `reservation`). Inventory and Payment use plain SQL instead of JPA, because their correctness lies in single statements and locks that must be visible. Order, with its larger domain, uses layers:
 
 ```text
 order-service/

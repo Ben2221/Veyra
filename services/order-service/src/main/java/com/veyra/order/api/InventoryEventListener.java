@@ -4,6 +4,7 @@ import com.veyra.order.application.OrderSagaService;
 import com.veyra.platform.messaging.Inbox;
 import com.veyra.platform.messaging.Message;
 import com.veyra.platform.messaging.MessageDispatcher;
+import com.veyra.platform.messaging.TopicListener;
 import jakarta.validation.constraints.NotNull;
 import java.util.Map;
 import java.util.UUID;
@@ -14,12 +15,20 @@ import org.springframework.stereotype.Component;
 
 /** Passes Inventory's replies to the saga. */
 @Component
-class InventoryEventListener {
+class InventoryEventListener implements TopicListener {
+
+    private static final String TOPIC = "veyra.inventory.events";
 
     record InventoryReserved(@NotNull UUID orderId, @NotNull UUID reservationId, @NotNull UUID warehouseId) {
     }
 
     record InventoryReservationFailed(@NotNull UUID orderId) {
+    }
+
+    record InventoryCommitted(@NotNull UUID orderId, @NotNull UUID reservationId, @NotNull UUID warehouseId) {
+    }
+
+    record InventoryCommitFailed(@NotNull UUID orderId) {
     }
 
     record InventoryReleased(@NotNull UUID orderId, @NotNull String reason) {
@@ -35,11 +44,19 @@ class InventoryEventListener {
         this.handlers = Map.of(
                 "InventoryReserved", inbox.once(this::reserved),
                 "InventoryReservationFailed", inbox.once(this::reservationFailed),
+                "InventoryCommitted", inbox.once(this::committed),
+                "InventoryCommitFailed", inbox.once(this::commitFailed),
                 "InventoryReleased", inbox.once(this::released));
     }
 
-    @KafkaListener(topics = "veyra.inventory.events")
-    void receive(ConsumerRecord<String, String> record) {
+    @Override
+    public String topic() {
+        return TOPIC;
+    }
+
+    @Override
+    @KafkaListener(topics = TOPIC)
+    public void receive(ConsumerRecord<String, String> record) {
         dispatcher.dispatch(record, handlers);
     }
 
@@ -51,6 +68,15 @@ class InventoryEventListener {
     private void reservationFailed(Message message) {
         saga.inventoryReservationFailed(message.payload(1, InventoryReservationFailed.class).orderId(),
                 message.eventId());
+    }
+
+    private void committed(Message message) {
+        InventoryCommitted event = message.payload(1, InventoryCommitted.class);
+        saga.inventoryCommitted(event.orderId(), event.reservationId(), event.warehouseId(), message.eventId());
+    }
+
+    private void commitFailed(Message message) {
+        saga.inventoryCommitFailed(message.payload(1, InventoryCommitFailed.class).orderId(), message.eventId());
     }
 
     private void released(Message message) {
