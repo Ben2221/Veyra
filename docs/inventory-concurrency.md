@@ -1,6 +1,6 @@
 # Inventory concurrency
 
-**Status:** implemented in `services/inventory-service`. The Order Service reserves and releases stock through Kafka. `CommitReservation` is handled but not sent before Phase 5, and nothing triggers `FULFILLED` before Phase 6.
+**Status:** implemented in `services/inventory-service`. The Order Service reserves, commits and releases stock through Kafka. Nothing triggers `FULFILLED` before Phase 6.
 
 ## The race
 
