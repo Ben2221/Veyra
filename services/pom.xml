@@ -27,6 +27,8 @@
     <module>cart-service</module>
     <module>inventory-service</module>
     <module>order-service</module>
+    <module>payment-simulator</module>
+    <module>payment-service</module>
   </modules>
 
   <properties>
@@ -67,6 +69,11 @@
       <dependency>
         <groupId>com.veyra</groupId>
         <artifactId>platform-messaging</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.veyra</groupId>
+        <artifactId>payment-simulator</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

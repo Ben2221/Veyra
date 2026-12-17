@@ -1,0 +1,38 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: payment-service
+  config:
+    import: classpath:veyra-defaults.yml,classpath:veyra-messaging.yml
+  datasource:
+    url: jdbc:postgresql://localhost:5433/veyra_payment
+    username: veyra_payment
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
+  task:
+    scheduling:
+      # A slow provider occupies one thread and must not delay webhooks.
+      pool:
+        size: 4
+  kafka:
+    consumer:
+      # Also part of the names of the dead letter topics.
+      group-id: payment
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/.well-known/jwks.json
+
+veyra:
+  payment:
+    # The service does not start without a provider. Only "simulator" exists, and never in production.
+    provider: none
+    worker-interval: PT0.5S
+    # Doubles after each failure, up to 32 times as long. Must be longer than a call to the provider can take.
+    retry-interval: PT15S
+    # How often an open payment or refund is checked, in case its webhook was lost.
+    reconcile-interval: PT60S

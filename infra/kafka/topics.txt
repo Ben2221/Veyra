@@ -17,3 +17,5 @@ veyra.order.events.cart.dlt               1           1209600000
 veyra.inventory.commands.inventory.dlt    1           1209600000
 veyra.inventory.events.order.dlt          1           1209600000
 veyra.inventory.stock.events.catalog.dlt  1           1209600000
+veyra.payment.commands.payment.dlt        1           1209600000
+veyra.payment.events.order.dlt            1           1209600000
