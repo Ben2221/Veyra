@@ -1,13 +1,14 @@
 # Backend services
 
-No service exists yet. Phase 2 starts with Identity, the API Gateway and Catalog. Responsibilities and ports are listed in [architecture.md](../docs/architecture.md#services).
+The API Gateway, Identity and Catalog exist. The others follow in later phases. Responsibilities and ports are listed in [architecture.md](../docs/architecture.md#services).
 
-## Planned layout
+## Layout
 
 ```text
 services/
   pom.xml                    Maven parent: versions and shared build rules
-  platform-common/           Technical code only: outbox, deduplication, errors, tracing
+  platform-common/           Technical code only: errors, security, audit; later outbox and deduplication
+  platform-test/             Containers and tokens for integration tests
   api-gateway/
   identity-service/
   catalog-service/
@@ -20,7 +21,9 @@ services/
   analytics-service/
 ```
 
-Inside a service:
+Run everything with `mvn verify` in this directory. That needs Java 25, Maven and Docker.
+
+Small services such as Identity and Catalog are organised by feature (`account`, `session`, `product`, `category`). Services with a larger domain use layers:
 
 ```text
 order-service/

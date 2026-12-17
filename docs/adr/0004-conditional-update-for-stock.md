@@ -1,6 +1,6 @@
 # ADR 0004: Conditional update for stock reservation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR 0007: Separate Redis instances for cache and cart
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context

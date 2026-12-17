@@ -1,8 +1,8 @@
-name: Foundation
+name: Platform
 
 on:
   push:
-    branches: [main]
+    branches: [main, "phase-*"]
   pull_request:
 
 permissions:
@@ -24,9 +24,9 @@ jobs:
       - run: pip install jsonschema==4.23.0
       - run: python scripts/validate_contracts.py
 
-  infrastructure:
+  stack:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Lint shell scripts
@@ -42,9 +42,13 @@ jobs:
           docker compose run --rm --no-deps --entrypoint promtool prometheus \
             check config /etc/prometheus/prometheus.yml
       - name: Start the stack
-        run: docker compose up -d
+        run: docker compose up -d --build
       - name: Verify the stack
         run: scripts/verify-infra.sh
+      - name: Verify the API
+        run: scripts/verify-api.sh
+      - name: Show memory use
+        run: docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}'
       - name: Show container state on failure
         if: failure() && hashFiles('.env') != ''
         run: |

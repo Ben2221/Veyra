@@ -2,16 +2,18 @@
 
 ## Development
 
-Requirements: Docker Engine with Compose v2, and Bash with `curl`. On Windows, use WSL 2 or Git Bash. The container memory limits add up to about 4.4 GB; normal use should be lower, and will be measured once the stack has run.
+Requirements: Docker Engine with Compose v2, and Bash with `curl`. On Windows, use WSL 2 or Git Bash. The stack uses about 2.1 GB shortly after starting; the container limits add up to about 5.9 GB. The first start builds the services, which takes several minutes. Java and Maven are not needed for that.
 
 ```bash
 scripts/init-env.sh        # creates .env with random secrets
-docker compose up -d
-scripts/verify-infra.sh    # tests behaviour, not only container status
+docker compose up -d --build
+scripts/verify-infra.sh    # tests the infrastructure by behaviour
+scripts/verify-api.sh      # tests the API through the gateway
 ```
 
 | Service | Address | Sign-in |
 |---|---|---|
+| API | http://localhost:8080/api/v1 | `IDENTITY_ADMIN_EMAIL` and `IDENTITY_ADMIN_PASSWORD` from `.env`, or register |
 | Grafana | http://localhost:3000 | `admin` and `GRAFANA_ADMIN_PASSWORD` from `.env` |
 | Prometheus | http://localhost:9090 | None |
 | Kafka UI | http://localhost:8090 | None |
@@ -27,7 +29,8 @@ Stop with `docker compose down`. Adding `-v` also **deletes all data**.
 
 ### Troubleshooting
 
-- **`run scripts/init-env.sh` error from Compose:** `.env` is missing or incomplete.
+- **`run scripts/init-env.sh` error from Compose:** `.env` is missing or lacks a variable added since. Run the script again; it keeps existing values.
+- **The administrator password from `.env` does not work:** it is used only to create the first administrator. Later changes to `.env` have no effect.
 - **Password authentication fails after recreating `.env`:** PostgreSQL keeps the passwords from its first start. Restore the old `.env`, or reset with `docker compose down -v`.
 - **`bad interpreter` or `\r` errors:** a script has Windows line endings. `.gitattributes` prevents this in a fresh clone.
 - **`kafka-init` shows `Exited (0)`:** this is correct. It creates the topics and stops.

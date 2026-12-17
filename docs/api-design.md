@@ -1,6 +1,6 @@
 # API design
 
-OpenAPI documents are generated from the code of each service from Phase 2 onwards. This page defines the shared rules.
+Each service generates an OpenAPI document from its code at `/v3/api-docs`. The gateway does not expose it. This page defines the shared rules.
 
 ## Conventions
 
@@ -16,8 +16,10 @@ OpenAPI documents are generated from the code of each service from Phase 2 onwar
 | Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` | Public | Identity |
 | Account † | `GET`, `PUT /account`; `PUT /account/password` | Signed in | Identity |
 | Customers † | `GET /admin/customers`, `GET /admin/customers/{id}` | Admin | Identity |
+| Roles † | `PUT /admin/users/{id}/roles` | Admin | Identity |
 | Products | `GET /products`, `/products/{id}`, `/products/search` | Public | Catalog |
 | Products | `POST /admin/products`; `PUT`, `DELETE /admin/products/{id}` | Admin | Catalog |
+| Products † | `GET /admin/products`, `GET /admin/products/{id}`, including drafts and archived products | Admin | Catalog |
 | Categories † | `GET /categories` | Public | Catalog |
 | Categories † | `POST /admin/categories`; `PUT`, `DELETE /admin/categories/{id}` | Admin | Catalog |
 | Cart | `GET /cart`; `POST /cart/items`; `PUT`, `DELETE /cart/items/{id}` | Customer | Cart |
@@ -43,6 +45,10 @@ OpenAPI documents are generated from the code of each service from Phase 2 onwar
 **`POST /payments`** takes only an `orderId`. It does not decide the amount: the saga has already created the payment with the correct total. The call returns what the browser needs to complete it. Repeating it returns the same payment. If the saga has not reached that point, it returns `409 PAYMENT_NOT_READY`.
 
 **`POST /payments/{id}/refund`** is for delivered orders. The order must enter `REFUND_PENDING`, which only the Order Service may decide. How this call reaches the saga is an open design point for Phase 5.
+
+**`GET /products`** accepts `category` (slug), `minPrice` and `maxPrice` (minor units), and sorts by `name`, `price` or `createdAt`. A product's list price is its cheapest variant. `GET /products/search` adds `q`, which matches words or an exact SKU, and sorts by relevance unless told otherwise.
+
+**`PUT /admin/products/{id}`** replaces the product and must contain the `version` that was read. If someone else changed it in between, the answer is `409 VERSION_CONFLICT`. Variants of a published product can be added and changed but not removed, because stock and carts refer to them.
 
 **`DELETE /admin/products/{id}`** archives the product. Past orders still refer to it.
 

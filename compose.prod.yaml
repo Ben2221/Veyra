@@ -16,6 +16,12 @@ x-hardening: &hardening
       max-file: "5"
 
 services:
+  api-gateway:
+    <<: *hardening
+  identity-service:
+    <<: *hardening
+  catalog-service:
+    <<: *hardening
   postgres:
     <<: *hardening
   redis-cache:

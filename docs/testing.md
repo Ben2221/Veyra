@@ -12,6 +12,7 @@
 |---|---|---|---|
 | Contract | `scripts/validate_contracts.py` | Schemas, examples, topics and documentation agree | Phase 1 |
 | Infrastructure | `scripts/verify-infra.sh` | Database isolation, topics, Redis policies, telemetry | Phase 1 |
+| Running system | `scripts/verify-api.sh` | Main user actions through the gateway, and one trace across services | Phase 2 |
 | Unit | JUnit 5, Mockito | Transition table, pricing, allocation ranking | Phase 2 |
 | Repository | Testcontainers | Queries, constraints, migrations | Phase 2 |
 | API and security | Spring Boot Test, REST Assured | Validation, errors, roles, ownership | Phase 2 |
@@ -34,11 +35,17 @@ Testcontainers needs a running Docker engine, so Docker becomes a hard requireme
 6. Inventory is down while orders arrive. They complete after it returns.
 7. `ReleaseInventory` arrives before `ReserveInventory`. No stock stays held.
 
-## Running the Phase 1 checks
+## Running the checks
 
 ```bash
 python scripts/validate_contracts.py    # needs the jsonschema package
+(cd services && mvn verify)             # needs Java 25, Maven and Docker
 scripts/verify-infra.sh                 # needs the running stack
+scripts/verify-api.sh                   # needs the running stack
 ```
 
-The GitHub Actions workflow `foundation.yml` is set up to run both on a clean machine.
+Without Java or Docker, push a branch named `phase-*`. The workflow `services.yml` runs the tests and scans the images, and `platform.yml` starts the stack and runs the other scripts.
+
+## Results
+
+The Phase 2 run on 2026-12-16 had 53 tests, none failed or skipped. Coverage has not been measured.

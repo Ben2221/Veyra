@@ -1,6 +1,6 @@
 # Database design
 
-This is the Phase 1 design. The Flyway migrations written in later phases become the source of truth for exact columns, and this document is updated with them.
+Identity and Catalog exist, and their Flyway migrations are the source of truth for exact columns. The other services are design.
 
 ## Ownership
 
@@ -204,8 +204,8 @@ erDiagram
 
 | Service | Tables | Notable constraints and indexes |
 |---|---|---|
-| Identity | `users`, `user_roles`, `refresh_tokens`, `audit_log` | Unique `lower(email)`; unique `token_hash`; index on `refresh_tokens (family_id)` for revoking a family |
-| Catalog | `categories`, `products`, `product_variants`, `product_images`, `availability_ref`, `audit_log` | Unique SKU; unique category slug; GIN index on a generated `tsvector` for search; index `(category_id, status)`; `price_minor >= 0` |
+| Identity | `users`, `user_roles`, `sessions`, `refresh_tokens`, `audit_log` | Unique `email`, which a check keeps in lower case; unique `token_hash`. Each login is one `sessions` row, and locking it stops a refresh from slipping past a simultaneous revocation |
+| Catalog | `categories`, `products`, `product_variants`, `product_images`, `availability_ref`, `audit_log` | Unique SKU; unique category slug; GIN index on a generated `tsvector` for search; indexes on `(category_id, status)`, newest first and price; `price_minor >= 0`. `availability_ref` follows in Phase 4 |
 | Fulfillment | `warehouses`, `fulfillment_orders`, `fulfillment_lines`, `shipments`, `shipment_events` | Unique warehouse code; unique `order_id`; index `(warehouse_id, status, created_at)` for the work queue |
 | Notification | `order_contacts`, `notifications` | Unique `(event_id, channel)`, so a message is recorded once |
 | Analytics | `daily_revenue`, `product_sales`, `stock_levels`, `fulfillment_times`, `order_facts`, `product_ref` | Keyed by reporting dimension; updated by upsert |

@@ -9,7 +9,71 @@
 
 name: veyra
 
+x-service: &service
+  restart: unless-stopped
+  networks: [data, observability]
+  mem_limit: 512m
+
+x-service-environment: &service-environment
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+
 services:
+  api-gateway:
+    <<: *service
+    image: veyra/api-gateway:local
+    build:
+      context: services
+      dockerfile: api-gateway/Dockerfile
+    depends_on:
+      redis-cache:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+    environment:
+      <<: *service-environment
+      VEYRA_SERVICES_IDENTITY: http://identity-service:8081
+      VEYRA_SERVICES_CATALOG: http://catalog-service:8082
+      SPRING_DATA_REDIS_HOST: redis-cache
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?run scripts/init-env.sh}
+
+  identity-service:
+    <<: *service
+    image: veyra/identity-service:local
+    build:
+      context: services
+      dockerfile: identity-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *service-environment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_identity
+      SPRING_DATASOURCE_PASSWORD: ${IDENTITY_DB_PASSWORD:?run scripts/init-env.sh}
+      VEYRA_IDENTITY_SIGNINGPRIVATEKEY: ${IDENTITY_SIGNING_PRIVATE_KEY:?run scripts/init-env.sh}
+      VEYRA_IDENTITY_SIGNINGPUBLICKEY: ${IDENTITY_SIGNING_PUBLIC_KEY:?run scripts/init-env.sh}
+      VEYRA_IDENTITY_ADMINEMAIL: ${IDENTITY_ADMIN_EMAIL:?run scripts/init-env.sh}
+      VEYRA_IDENTITY_ADMINPASSWORD: ${IDENTITY_ADMIN_PASSWORD:?run scripts/init-env.sh}
+
+  catalog-service:
+    <<: *service
+    image: veyra/catalog-service:local
+    build:
+      context: services
+      dockerfile: catalog-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *service-environment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_catalog
+      SPRING_DATASOURCE_PASSWORD: ${CATALOG_DB_PASSWORD:?run scripts/init-env.sh}
+      SPRING_DATA_REDIS_HOST: redis-cache
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?run scripts/init-env.sh}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+
   postgres:
     image: postgres:17.12-alpine
     restart: unless-stopped

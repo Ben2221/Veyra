@@ -128,14 +128,24 @@ Infrastructure versions are pinned in the Compose files. They were confirmed aga
 | Tempo | 2.10.11 | Trace storage. Nothing here needs version 3 |
 | Mailpit | 1.34.1 | Development only |
 
-Application services use Spring Boot 4.1 and Java 25; see [ADR 0011](adr/0011-spring-boot-version.md). Exact library versions are pinned in Phase 2.
+Application services use Spring Boot 4.1 and Java 25; see [ADR 0011](adr/0011-spring-boot-version.md). The versions are pinned in `services/pom.xml`:
+
+| Component | Version | Reason |
+|---|---|---|
+| Spring Boot | 4.1.3 | [ADR 0011](adr/0011-spring-boot-version.md) |
+| Spring Cloud | 2025.1.5 | Built for Boot 4.0 and declared compatible with 4.1. The 2026.0 release needs Boot 4.2 |
+| springdoc | 3.1.1 | The line built for Boot 4.1 |
+| Tomcat | 11.0.29 | Overrides 11.0.27 from Boot 4.1.3, which has two critical vulnerabilities |
+| BouncyCastle | 1.87 | Needed for Argon2 password hashing |
+
+Every servlet service uses `platform-common` for errors, correlation IDs, token checks and audit records. The gateway is reactive and does not.
 
 ## Risks
 
 | Risk | Consequence | Mitigation |
 |---|---|---|
 | Free support for Spring Boot 4.1 ends on 2027-07-31 | Known vulnerabilities would stay open | Plan the move to a later 4.x release before then ([ADR 0011](adr/0011-spring-boot-version.md)) |
-| Ten JVMs plus Kafka on one laptop | The full stack may exceed the memory WSL 2 gets by default, which is half of the machine | Memory limits on every container; Compose profiles to run subsets; measure in Phase 2 |
+| Ten JVMs plus Kafka on one laptop | The full stack may exceed the memory WSL 2 gets by default, which is half of the machine | Memory limits on every container. Measured in Phase 2: 2.1 GB for the infrastructure and three services, about 310 MB per service. Ten services would need roughly 4.3 GB |
 | A popular SKU is one database row | Reservations for it are serialised | Accepted. [inventory-concurrency.md](inventory-concurrency.md#throughput-limit) describes the next step |
 | A stuck saga | Stock or money stays held | Deadlines on every waiting step, a metric on overdue sagas, and an operator action |
 | Single local Kafka broker | No tolerance for broker loss | Development only. Production uses three brokers; see [deployment.md](deployment.md) |

@@ -1,0 +1,30 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: identity-service
+  config:
+    import: classpath:veyra-defaults.yml
+  datasource:
+    url: jdbc:postgresql://localhost:5433/veyra_identity
+    username: veyra_identity
+    hikari:
+      data-source-properties:
+        # Otherwise the driver writes rejected values, such as email addresses, into the logs.
+        logServerErrorDetail: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+# The signing keys and the first administrator come from the environment;
+# see .env.example.
+veyra:
+  identity:
+    access-token-lifetime: 10m
+    session-lifetime: 14d
+    rotation-grace: 10s
+    max-failed-logins: 10
+    lock-duration: 15m
+    secure-cookie: true

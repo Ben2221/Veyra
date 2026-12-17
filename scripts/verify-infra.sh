@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifies the running development stack by behaviour, not just by container
-# status. Usage: docker compose up -d && scripts/verify-infra.sh
+# status. Usage: docker compose up -d --build && scripts/verify-infra.sh
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 
@@ -35,7 +35,8 @@ has_completed() { [[ "$(container_field "$1" '{{.State.Status}} {{.State.ExitCod
 http_ok() { curl -fsS -m 5 -o /dev/null "$1"; }
 
 echo "Containers"
-for service in postgres redis-cache redis-cart kafka prometheus grafana kafka-ui mailpit; do
+for service in postgres redis-cache redis-cart kafka prometheus grafana kafka-ui mailpit \
+  identity-service catalog-service api-gateway; do
   check "$service is healthy" retry 180 is_healthy "$service"
 done
 check "kafka-init completed" retry 120 has_completed kafka-init
@@ -98,9 +99,9 @@ echo "Observability"
 all_targets_up() {
   local result
   result="$(curl -fsS -m 5 -G "http://localhost:${PROMETHEUS_HOST_PORT}/api/v1/query" \
-    --data-urlencode 'query=count(up == 1)')" && [[ "$result" == *'"3"'* ]]
+    --data-urlencode 'query=count(up == 1)')" && [[ "$result" == *'"6"'* ]]
 }
-check "Prometheus scrapes all 3 targets" retry 60 all_targets_up
+check "Prometheus scrapes all 6 targets" retry 60 all_targets_up
 for uid in prometheus tempo; do
   # Credentials go through stdin so that they do not appear in the process list.
   datasource_ok() {

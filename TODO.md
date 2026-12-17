@@ -13,17 +13,18 @@ Each phase is verified and reviewed before the next one starts.
 - [x] Start the stack and pass `scripts/verify-infra.sh` (in CI)
 - [x] Run the CI workflow successfully
 - [x] Decide the Spring Boot version: 4.1 with Java 25 (ADR 0011)
-- [ ] Review and approve Phase 1
+- [x] Review and approve Phase 1
 
 ## Phase 2: Identity and product catalogue
 
-- [ ] Maven parent, `platform-common`, and CI for compilation, tests, images and security scans
-- [ ] Identity: registration, login, refresh rotation, roles, audit log
-- [ ] API Gateway: routing, token checks, rate limits, correlation IDs
-- [ ] Catalog: products, variants, categories, search, Redis cache, seed data
-- [ ] OpenAPI documents, Dockerfiles, Compose entries and Prometheus targets for each service
-- [ ] Integration and security tests
-- [ ] Measure memory use and add Compose profiles if needed
+- [x] Maven parent, `platform-common`, and CI for compilation, tests, images and security scans
+- [x] Identity: registration, login, refresh rotation, roles, audit log
+- [x] API Gateway: routing, token checks, rate limits, correlation IDs
+- [x] Catalog: products, variants, categories, search, Redis cache, seed data
+- [x] OpenAPI documents, Dockerfiles, Compose entries and Prometheus targets for each service
+- [x] Integration and security tests
+- [x] Measure memory use
+- [ ] Review and approve Phase 2
 
 ## Phase 3: Cart and inventory
 
@@ -37,6 +38,7 @@ Each phase is verified and reviewed before the next one starts.
 - [ ] Orders, state machine and status history
 - [ ] Idempotent order creation
 - [ ] Transactional outbox, consumer deduplication and dead letter topics
+- [ ] Publish `ProductCreated` and `ProductUpdated` from Catalog
 - [ ] Reservation step of the saga
 - [ ] Catalogue availability from stock events
 
@@ -59,6 +61,7 @@ Each phase is verified and reviewed before the next one starts.
 ## Phase 7: Frontend
 
 - [ ] Design system with light and dark themes
+- [ ] Product images for the seed data
 - [ ] Storefront
 - [ ] Admin dashboard
 - [ ] Component and end-to-end tests
