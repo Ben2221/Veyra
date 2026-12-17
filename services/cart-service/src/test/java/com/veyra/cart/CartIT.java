@@ -14,6 +14,7 @@ import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -192,11 +193,11 @@ class CartIT {
         add("BOTTLE-500", 1);
         assertThat(redis.getExpire(key, TimeUnit.DAYS)).isBetween(29L, 30L);
 
-        redis.expire(key, 1, TimeUnit.HOURS);
+        redis.expire(key, Duration.ofHours(1));
         setQuantity("MUG-BLACK", 2);
         assertThat(redis.getExpire(key, TimeUnit.DAYS)).isBetween(29L, 30L);
 
-        redis.expire(key, 1, TimeUnit.HOURS);
+        redis.expire(key, Duration.ofHours(1));
         remove("MUG-BLACK");
         assertThat(redis.getExpire(key, TimeUnit.DAYS)).isBetween(29L, 30L);
     }
