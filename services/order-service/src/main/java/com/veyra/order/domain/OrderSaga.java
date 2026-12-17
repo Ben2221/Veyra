@@ -18,7 +18,12 @@ import java.util.UUID;
 @Table(name = "order_sagas")
 public class OrderSaga {
 
-    public enum Step { RESERVING, AWAITING_PAYMENT, RELEASING, DONE }
+    /** Each step except the customer's payment waits for the reply to one command. */
+    public enum Step {
+        RESERVING, INITIATING_PAYMENT, AWAITING_PAYMENT, CLOSING_PAYMENT, COMMITTING, RELEASING, REFUNDING, DONE
+    }
+
+    public enum RefundReason { ORDER_CANCELLED, STOCK_UNAVAILABLE, ADMIN_REQUEST }
 
     @Id
     private UUID orderId;
@@ -26,6 +31,11 @@ public class OrderSaga {
     private Step step;
     private UUID reservationId;
     private UUID warehouseId;
+    private UUID paymentId;
+    private Instant payBefore;
+    private UUID refundId;
+    @Enumerated(EnumType.STRING)
+    private RefundReason refundReason;
     @Column(updatable = false)
     private UUID correlationId;
     private Instant deadlineAt;
@@ -37,14 +47,13 @@ public class OrderSaga {
     protected OrderSaga() {
     }
 
-    public OrderSaga(UUID orderId, UUID correlationId, Instant deadline) {
+    public OrderSaga(UUID orderId, UUID correlationId) {
         this.orderId = orderId;
         this.correlationId = correlationId;
-        await(Step.RESERVING, deadline);
     }
 
     /** Begins a step. The first attempt has been made. */
-    public final void await(Step newStep, Instant deadline) {
+    public void await(Step newStep, Instant deadline) {
         this.step = newStep;
         this.deadlineAt = deadline;
         this.attempts = 1;
@@ -56,14 +65,33 @@ public class OrderSaga {
         this.warehouseId = newWarehouseId;
     }
 
+    public void expectsPaymentBefore(Instant time) {
+        this.payBefore = time;
+    }
+
+    public void hasPayment(UUID newPaymentId) {
+        this.paymentId = newPaymentId;
+    }
+
+    /** The ID stays the same for every attempt, so the money is returned once. */
+    public void owesRefund(UUID newRefundId, RefundReason reason) {
+        this.refundId = newRefundId;
+        this.refundReason = reason;
+    }
+
     public void attemptAgain(Instant deadline) {
         this.attempts++;
         this.deadlineAt = deadline;
     }
 
-    /** Stops the retries. A late reply still continues the process and removes the flag. */
-    public void giveUp() {
+    /** Asks for an operator. A late reply still continues the process and removes the flag. */
+    public void callForAttention() {
         this.needsAttention = true;
+    }
+
+    /** Stops the retries as well. */
+    public void giveUp() {
+        callForAttention();
         this.deadlineAt = null;
     }
 
@@ -77,6 +105,26 @@ public class OrderSaga {
 
     public Step getStep() {
         return step;
+    }
+
+    public UUID getReservationId() {
+        return reservationId;
+    }
+
+    public UUID getPaymentId() {
+        return paymentId;
+    }
+
+    public Instant getPayBefore() {
+        return payBefore;
+    }
+
+    public UUID getRefundId() {
+        return refundId;
+    }
+
+    public RefundReason getRefundReason() {
+        return refundReason;
     }
 
     public UUID getCorrelationId() {

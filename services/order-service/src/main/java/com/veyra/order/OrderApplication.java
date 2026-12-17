@@ -1,6 +1,7 @@
 package com.veyra.order;
 
 import com.veyra.platform.PlatformConfiguration;
+import com.veyra.platform.audit.AuditLog;
 import com.veyra.platform.messaging.Inbox;
 import com.veyra.platform.messaging.MessagingConfiguration;
 import com.veyra.platform.messaging.Outbox;
@@ -10,7 +11,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Import;
 
 @SpringBootApplication
-@Import({PlatformConfiguration.class, MessagingConfiguration.class, Outbox.class, OutboxPublisher.class, Inbox.class})
+@Import({PlatformConfiguration.class, AuditLog.class, MessagingConfiguration.class, Outbox.class,
+        OutboxPublisher.class, Inbox.class})
 public class OrderApplication {
 
     public static void main(String[] args) {

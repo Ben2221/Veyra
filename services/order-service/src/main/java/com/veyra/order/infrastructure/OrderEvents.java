@@ -3,11 +3,12 @@ package com.veyra.order.infrastructure;
 import com.veyra.order.domain.Money;
 import com.veyra.order.domain.Order;
 import com.veyra.platform.messaging.Outbox;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
-/** Contracts: contracts/messages/order. OrderConfirmed follows with payment. */
+/** Contracts: contracts/messages/order. */
 @Component
 public class OrderEvents {
 
@@ -18,6 +19,9 @@ public class OrderEvents {
 
     record OrderCreated(UUID orderId, String orderNumber, UUID customerId, String contactEmail, Money total,
             List<Line> lines) {
+    }
+
+    record OrderConfirmed(UUID orderId, UUID customerId, UUID cartId, Money total, Instant confirmedAt) {
     }
 
     record OrderCancelled(UUID orderId, UUID customerId, String requestedBy, boolean refundRequired) {
@@ -40,9 +44,15 @@ public class OrderEvents {
                 order.getContactEmail(), order.getTotal(), lines));
     }
 
-    /** Nothing can have been paid yet, and only the customer can cancel. Both change in Phase 5. */
-    public void cancelled(Order order) {
-        publish(order, "OrderCancelled", new OrderCancelled(order.getId(), order.getCustomerId(), "CUSTOMER", false));
+    public void confirmed(Order order) {
+        publish(order, "OrderConfirmed", new OrderConfirmed(order.getId(), order.getCustomerId(), order.getCartId(),
+                order.getTotal(), Instant.now()));
+    }
+
+    /** Only the customer can cancel so far. */
+    public void cancelled(Order order, boolean refundRequired) {
+        publish(order, "OrderCancelled",
+                new OrderCancelled(order.getId(), order.getCustomerId(), "CUSTOMER", refundRequired));
     }
 
     public void failed(Order order, String reason) {

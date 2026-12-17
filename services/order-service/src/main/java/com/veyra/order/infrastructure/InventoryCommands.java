@@ -19,6 +19,9 @@ public class InventoryCommands {
     record ReserveInventory(UUID orderId, List<Line> lines) {
     }
 
+    record CommitReservation(UUID orderId, UUID reservationId) {
+    }
+
     record ReleaseInventory(UUID orderId, String reason) {
     }
 
@@ -33,6 +36,11 @@ public class InventoryCommands {
                 .map(line -> new Line(line.getSku(), line.getQuantity())).toList();
         outbox.publish(TOPIC, order.getId(), order.getId(), "ReserveInventory", 1,
                 new ReserveInventory(order.getId(), lines));
+    }
+
+    public void commit(Order order, UUID reservationId) {
+        outbox.publish(TOPIC, order.getId(), order.getId(), "CommitReservation", 1,
+                new CommitReservation(order.getId(), reservationId));
     }
 
     public void release(Order order) {

@@ -12,6 +12,7 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -98,7 +99,11 @@ public class Order {
     }
 
     private void enter(OrderStatus next, String reason, UUID causedBy) {
-        Instant now = Instant.now();
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        // Two changes in one transaction can be faster than the clock, but the history is sorted by time.
+        if (updatedAt != null && !now.isAfter(updatedAt)) {
+            now = updatedAt.plus(1, ChronoUnit.MICROS);
+        }
         history.add(new OrderStatusChange(this, status, next, reason, causedBy, now));
         this.status = next;
         this.updatedAt = now;
