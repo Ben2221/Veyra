@@ -1,0 +1,28 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: cart-service
+  config:
+    import: classpath:veyra-defaults.yml
+  data:
+    redis:
+      host: localhost
+      port: 6380
+      timeout: 1s
+      connect-timeout: 1s
+      repositories:
+        enabled: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/.well-known/jwks.json
+
+veyra:
+  services:
+    catalog: http://localhost:8082
+  cart:
+    # Counted from the last change.
+    lifetime: 30d
