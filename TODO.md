@@ -48,17 +48,20 @@ Each phase is verified and reviewed before the next one starts.
 
 ## Phase 5: Payments and distributed transactions
 
-- [ ] Confirm the payment provider (ADR 0009)
-- [ ] Payment provider interface, simulator and sandbox integration
-- [ ] Signed webhooks with deduplication
-- [ ] Complete saga with compensation, deadlines and reconciliation
-- [ ] Design how an admin refund reaches the saga
-- [ ] Operator recovery tools
+- [x] Decide about the payment provider: simulator only for now (ADR 0009)
+- [x] Payment provider interface and simulator
+- [ ] Sandbox of a real provider, Stripe or Razorpay. Required by the brief, postponed by the project owner; needs a test account
+- [x] Signed webhooks with deduplication
+- [x] Saga with payment, compensation, deadlines and reconciliation
+- [x] Design how an admin refund reaches the saga (ADR 0012)
+- [x] Operator tools: retry a step, replay dead letters, record a refund made by hand
+- [ ] Review and approve Phase 5
 
 ## Phase 6: Fulfillment and notifications
 
 - [ ] Warehouses, picking, packing, shipping and tracking
 - [ ] Update Inventory's warehouse copy from `WarehouseUpdated`
+- [ ] Send `FulfillmentRequested` for confirmed orders, and `CancelFulfillment` when one is cancelled
 - [ ] Cancellation race with shipment
 - [ ] Email notifications
 - [ ] Analytics projections (the brief's roadmap does not assign Analytics to a phase)

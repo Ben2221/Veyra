@@ -1,6 +1,6 @@
 # Database design
 
-Identity, Catalog, Cart, Inventory and Order exist, and their Flyway migrations are the source of truth for exact columns. The other services are design.
+Identity, Catalog, Cart, Inventory, Order and Payment exist, and their Flyway migrations are the source of truth for exact columns. The other services are design.
 
 ## Ownership
 
@@ -154,6 +154,10 @@ erDiagram
         text step
         uuid reservation_id
         uuid warehouse_id
+        uuid payment_id UK
+        timestamptz pay_before
+        uuid refund_id
+        text refund_reason
         uuid correlation_id
         timestamptz deadline_at
         int attempts
@@ -167,7 +171,7 @@ erDiagram
     }
 ```
 
-- The order also stores the shipping address. The payment ID is added to the saga in Phase 5.
+- The order also stores the shipping address.
 - Product name and unit price are copied onto the line. A later catalogue change must not rewrite past orders.
 - Index `orders (customer_id, created_at DESC)` serves order history; `orders (status, created_at DESC)` serves the admin list.
 - Partial index on `order_sagas (deadline_at) WHERE deadline_at IS NOT NULL` serves the deadline job.
@@ -187,33 +191,42 @@ erDiagram
         bigint amount_minor
         char currency
         text status
+        text cancel_reason
+        text failure_reason
         timestamptz pay_before
+        timestamptz next_action_at
+        int attempts
     }
     REFUNDS {
         uuid id PK
         uuid payment_id FK
+        uuid provider_key UK
         text provider_refund_id UK
         bigint amount_minor
         text status
+        timestamptz next_action_at
+        int attempts
     }
     PAYMENT_TRANSACTIONS {
         uuid id PK
         uuid payment_id FK
         text type
         text outcome
-        text provider_code
+        text detail
     }
     WEBHOOK_EVENTS {
         text provider PK
         text provider_event_id PK
-        text type
         jsonb payload
         timestamptz received_at
         timestamptz processed_at
+        timestamptz failed_at
     }
 ```
 
-- `UNIQUE (order_id)` allows one payment per order. Several card attempts happen inside it.
+- `UNIQUE (order_id)` allows one payment per order. Several card attempts happen inside it. If `CancelPayment` arrives before `InitiatePayment`, a failed payment without an amount is stored, so that the late request finds it.
+- `next_action_at` says when to contact the provider next, and is null once the status is final. A partial index on it serves the worker.
+- `cancel_reason` is set while the provider is asked to cancel. The status changes only with its answer.
 - The refund `id` is chosen by the caller, so repeating a refund request hits the primary key.
 - The total of non-failed refunds may not exceed the payment. This is checked while holding a row lock on the payment.
 - No card data is ever received or stored.

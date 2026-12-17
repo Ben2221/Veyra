@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Payment Service: payments, refunds, signed and deduplicated webhooks, and regular reconciliation with the provider.
+- Payment simulator for development and tests, which can decline, lose or repeat webhooks, and reject refunds.
+- The saga confirms paid orders, and refunds them if they are cancelled or their stock is lost.
+- Refund of a delivered order by an administrator.
+- Operator tools: retry the current step of an order, list and replay dead letters, and record a refund that was made by hand.
+- Alerts for a payment provider that does not answer and for webhooks that cannot be processed.
 - Order Service: idempotent checkout, status history, cancellation, and a saga that reserves and releases stock with deadlines and retries.
 - Messaging library: transactional outbox, consumer deduplication, retries and dead letter topics, with traces and correlation IDs that continue through Kafka.
 - Inventory carries out reservation commands from Kafka and announces every stock level.
@@ -23,9 +29,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - API Gateway: routing, token checks, rate limits, correlation IDs and uniform errors.
 - Integration tests with Testcontainers, vulnerability scans of every image, and an API check on the running stack.
 - Architecture, database, API, event, saga, inventory, security, deployment and testing documentation.
-- Eleven architecture decision records. All are accepted except the payment provider.
+- Twelve architecture decision records.
 - JSON Schema contracts for 32 Kafka messages, with a validation script.
 - Docker Compose infrastructure: PostgreSQL, Redis (cache and cart), Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit.
 - Separate development and production Compose overlays.
 - Scripts to generate secrets, create databases and topics, and verify the running stack.
 - GitHub Actions workflow that validates contracts and starts the infrastructure.
+
+### Changed
+
+- Cancelling an order closes its payment before its stock is released.
+- CI and image builds download from a mirror of Maven Central, which refused too many requests.

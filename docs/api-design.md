@@ -25,10 +25,10 @@ Each service generates an OpenAPI document from its code at `/v3/api-docs`. The 
 | Cart | `GET /cart`; `POST /cart/items`; `PUT`, `DELETE /cart/items/{id}` | Customer | Cart |
 | Prices † | `GET /variants?sku=...` | Internal; not routed by the gateway | Catalog |
 | Orders | `POST /orders`, `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel` | Customer | Order |
-| Orders † | `GET /admin/orders`, `GET /admin/orders/{id}` | Admin | Order |
+| Orders † | `GET /admin/orders`, `GET /admin/orders/{id}`, `POST /admin/orders/{id}/retry` | Admin | Order |
 | Payments | `POST /payments`, `GET /payments/{id}` | Customer | Payment |
-| Payments | `POST /payments/{id}/refund` | Admin | Payment |
-| Payments † | `GET /admin/payments` | Admin | Payment |
+| Payments | `POST /payments/{id}/refund` | Admin | Order |
+| Payments † | `GET /admin/payments`; `POST /admin/payments/{id}/refunds/{refundId}/record` | Admin | Payment |
 | Payments | `POST /payments/webhooks` | Provider signature | Payment |
 | Inventory | `GET /inventory/{sku}`, `GET /warehouses/{id}/inventory` | Admin, warehouse | Inventory |
 | Inventory | `POST /admin/inventory/adjustments`, `/admin/inventory/transfers` | Admin, warehouse | Inventory |
@@ -37,6 +37,7 @@ Each service generates an OpenAPI document from its code at `/v3/api-docs`. The 
 | Fulfillment | `GET /fulfillment/orders`; `POST /fulfillment/orders/{id}/pick`, `/pack`, `/ship` | Admin, warehouse | Fulfillment |
 | Fulfillment † | `POST /fulfillment/orders/{id}/deliver` | Admin, warehouse | Fulfillment |
 | Analytics † | `GET /admin/analytics/...` | Admin | Analytics |
+| Dead letters † | `GET /admin/dead-letters/{service}`, `POST /admin/dead-letters/{service}/replay` | Admin | Catalog, Cart, Inventory, Order, Payment |
 
 † Added to the brief because a required page or workflow needs it.
 
@@ -57,13 +58,30 @@ Each service generates an OpenAPI document from its code at `/v3/api-docs`. The 
 
 The items come from the customer's cart and the prices from Catalog. `line2` and `region` are optional. Refusals are `409 CART_EMPTY`, `409 PRODUCT_UNAVAILABLE` and `409 PRICE_CHANGED`, and `503 CART_UNAVAILABLE` or `503 CATALOG_UNAVAILABLE` if a service is down. In all these cases nothing was stored, so the same key can be used again. Repeating a successful request returns the same order, even if the cart has changed since. The cart is kept until the order is confirmed.
 
-**`POST /orders/{id}/cancel`** returns `202`. The order is `CANCELLATION_PENDING` until Inventory has released its stock. Repeating the call changes nothing. An order that can no longer be cancelled gives `409 INVALID_ORDER_STATE`.
+**`POST /orders/{id}/cancel`** returns `202`. The order is `CANCELLATION_PENDING` until its payment is closed and its stock released. If it was already paid, it becomes `REFUND_PENDING` and finally `REFUNDED`. Repeating the call changes nothing. An order that can no longer be cancelled gives `409 INVALID_ORDER_STATE`.
 
-**`GET /admin/orders`** filters by `customerId`, `status` and `needsAttention`. The last one finds orders whose process stopped because a service did not reply.
+**`GET /admin/orders`** filters by `customerId`, `status` and `needsAttention`. The last one finds orders whose process stopped because a service did not reply or a refund failed. **`POST /admin/orders/{id}/retry`** sends the command of the current step again, or answers `409 NOTHING_TO_RETRY`.
 
-**`POST /payments`** takes only an `orderId`. It does not decide the amount: the saga has already created the payment with the correct total. The call returns what the browser needs to complete it. Repeating it returns the same payment. If the saga has not reached that point, it returns `409 PAYMENT_NOT_READY`.
+**`POST /payments`** takes only an `orderId`. It does not decide the amount: the saga has already created the payment with the correct total. The call returns what the browser needs to complete it at the provider. Repeating it returns the same payment. If the saga has not reached that point, it returns `409 PAYMENT_NOT_READY`; the answer for another customer's order is the same.
 
-**`POST /payments/{id}/refund`** is for delivered orders. The order must enter `REFUND_PENDING`, which only the Order Service may decide. How this call reaches the saga is an open design point for Phase 5.
+```json
+{
+  "id": "0197a1c0-0000-7000-8000-000000000004",
+  "orderId": "0197a1c0-0000-7000-8000-000000000001",
+  "status": "OPEN",
+  "amount": { "amountMinor": 3600, "currency": "USD" },
+  "provider": "simulator",
+  "clientSecret": "secret_...",
+  "checkoutUrl": "http://localhost:8095/checkout/pay_...",
+  "payBefore": "2026-12-17T10:30:00Z"
+}
+```
+
+`clientSecret` and `checkoutUrl` are `null` once the payment is `SUCCEEDED` or `FAILED`. With the simulator, the browser pays by sending `{"clientSecret": "...", "scenario": "APPROVE"}` to `checkoutUrl`. The other scenarios are listed in [testing.md](testing.md#payment-simulator). After paying, the client polls the order.
+
+**`POST /payments/{id}/refund`** refunds a delivered order in full and returns `202`. The gateway sends it to the Order Service, because only that service may move an order to `REFUND_PENDING` ([ADR 0012](adr/0012-admin-refund-through-the-order-service.md)). Any other order gives `409 INVALID_ORDER_STATE`. The payment ID is part of `GET /admin/orders/{id}`.
+
+**`POST /admin/payments/{id}/refunds/{refundId}/record`** takes `{"reference": "..."}`. It completes a failed refund that was made in the provider's dashboard, and sends no money itself.
 
 **`GET /products`** accepts `category` (slug), `minPrice` and `maxPrice` (minor units), and sorts by `name`, `price` or `createdAt`. A product's list price is its cheapest variant. `GET /products/search` adds `q`, which matches words or an exact SKU, and sorts by relevance unless told otherwise. `inStock` tells whether any variant is available.
 
@@ -77,7 +95,7 @@ The items come from the customer's cart and the prices from Catalog. `line2` and
 
 **`DELETE /admin/products/{id}`** archives the product. Past orders still refer to it.
 
-**`POST /payments/webhooks`** verifies the signature over the raw body, stores the event, returns `200` quickly and processes it afterwards. Duplicates also return `200`, otherwise the provider would keep resending them.
+**`POST /payments/webhooks`** verifies the signature over the raw body, stores the event, returns `200` quickly and processes it afterwards. Duplicates also return `200`, otherwise the provider would keep resending them. A missing, wrong or more than 5 minutes old signature gives `400 INVALID_SIGNATURE`.
 
 ## Lists
 

@@ -12,14 +12,14 @@
 |---|---|---|---|
 | Contract | `scripts/validate_contracts.py` | Schemas, examples, topics and documentation agree | Phase 1 |
 | Infrastructure | `scripts/verify-infra.sh` | Database isolation, topics, Redis policies, telemetry | Phase 1 |
-| Running system | `scripts/verify-api.sh` | Main user actions through the gateway, orders while Inventory is stopped, and traces across services and Kafka | Phase 2 |
+| Running system | `scripts/verify-api.sh` | Main user actions through the gateway, from cart to refund, outages of Inventory and of the payment provider, and traces across services and Kafka | Phase 2 |
 | Real messages | `scripts/verify-messages.sh` | Every message the running stack sent matches its schema, topic and key; no dead letters | Phase 4 |
 | Unit | JUnit 5, Mockito | Transition table, pricing, allocation ranking | Phase 2 |
 | Repository | Testcontainers | Queries, constraints, migrations | Phase 2 |
 | API and security | Spring Boot Test, REST Assured | Validation, errors, roles, ownership | Phase 2 |
 | Concurrency | Testcontainers, `ExecutorService` | [Overselling](inventory-concurrency.md#required-test), simultaneous cart changes, repeated requests | Phase 3 |
 | Messaging | Testcontainers Kafka | Outbox, deduplication, retries, dead letters | Phase 4 |
-| Saga and webhooks | Simulated payment provider | Every compensation, duplicates, delays | Phase 5 |
+| Saga and webhooks | Testcontainers, payment simulator | Every compensation, races, lost, repeated and forged webhooks, provider outage | Phase 5 |
 | Component | React Testing Library | Forms and loading, error and empty states | Phase 7 |
 | End to end | Playwright | Order placement through the browser | Phase 7 |
 | Load | Selected in Phase 8 | Throughput limits | Phase 8 |
@@ -36,7 +36,32 @@ Testcontainers needs a running Docker engine, so Docker becomes a hard requireme
 6. Inventory is down while orders arrive. They complete after it returns.
 7. `ReleaseInventory` arrives before `ReserveInventory`. No stock stays held.
 
-Items 1, 2, 6 and 7 are covered since Phase 4: 1 by `MessagingIT`, 2 by `CheckoutIT`, 6 by `verify-api.sh` and 7 by `InventoryMessagingIT`. Item 4 is tested inside Inventory only (`ReservationIT`). The rest needs payment and fulfillment.
+Only item 5 is missing, because it needs fulfillment.
+
+| Item | Test |
+|---|---|
+| 1 | `MessagingIT` |
+| 2 | `CheckoutIT` |
+| 3 | `PaymentIT`, and `verify-api.sh` on the running stack |
+| 4 | `ReservationIT` for the stock and `PaymentSagaIT` for the order. No test runs both services together with an expired reservation |
+| 6 | `verify-api.sh` |
+| 7 | `InventoryMessagingIT` |
+
+## Payment simulator
+
+`services/payment-simulator` is a small payment provider for development and tests. It creates, cancels and refunds payments, and sends signed webhooks that it repeats if they are not accepted. The Payment Service talks to it over HTTP, as it would to a real one. It keeps payments in memory, so a restart forgets them, and orders with an unfinished payment can then never end. Reset the development data in that case.
+
+The customer chooses what happens with `scenario`:
+
+| Scenario | Effect |
+|---|---|
+| `APPROVE` | The payment succeeds |
+| `DECLINE` | This attempt fails, and the customer can try again |
+| `APPROVE_WITHOUT_WEBHOOK` | The payment succeeds, but the webhook is lost |
+| `APPROVE_WITH_REPEATED_WEBHOOK` | The webhook arrives ten times |
+| `APPROVE_BUT_REJECT_FIRST_REFUND` | The payment succeeds, and its first refund fails |
+
+The simulator follows our own idea of a provider. Tests against it cannot show how a real one behaves.
 
 ## Running the checks
 
@@ -52,4 +77,4 @@ Without Java or Docker, push a branch named `phase-*`. The workflow `services.ym
 
 ## Results
 
-The Phase 4 run on 2026-12-17 had 142 tests, none failed or skipped. Coverage has not been measured.
+The Phase 5 run on 2026-12-17 had 182 tests, none failed or skipped. Coverage has not been measured.

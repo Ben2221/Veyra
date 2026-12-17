@@ -12,6 +12,7 @@ Each record explains one decision, its alternatives and its cost. An accepted re
 | [0006](0006-json-schema-contracts.md) | JSON Schema contracts in the repository | Accepted |
 | [0007](0007-separate-redis-instances.md) | Separate Redis instances for cache and cart | Accepted |
 | [0008](0008-token-strategy.md) | Signed access tokens with rotating refresh tokens | Accepted |
-| [0009](0009-payment-provider.md) | Stripe test mode and a simulated provider | Proposed |
+| [0009](0009-payment-provider.md) | A payment provider interface, with a simulator first | Accepted |
 | [0010](0010-trace-storage.md) | Tempo for traces, without a collector | Accepted |
 | [0011](0011-spring-boot-version.md) | Spring Boot version | Accepted |
+| [0012](0012-admin-refund-through-the-order-service.md) | Admin refunds go through the Order Service | Accepted |

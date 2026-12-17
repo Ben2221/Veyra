@@ -1,6 +1,6 @@
 # Security
 
-**Status:** authentication, authorization and audit are implemented in the gateway, Identity, Catalog, Cart, Inventory and Order. Rules about payments and fulfillment are design.
+**Status:** authentication, authorization and audit are implemented in the gateway and in every service that exists. Rules about fulfillment are design.
 
 ## Authentication
 
@@ -32,12 +32,14 @@ Registration always creates a `CUSTOMER`. The first administrator is created fro
 | Manipulated price | The server recalculates every total |
 | Access to another customer's data | Ownership check in every query; tested per endpoint |
 | Forged webhook | Signature and timestamp check on the raw body |
-| Repeated webhook | Unique provider event ID |
+| Repeated webhook | Unique provider event ID; a recorded webhook is refused after 5 minutes |
+| Very large webhook | Rejected after 64 KiB, because anybody can call that path |
+| Payment with a fake provider | The Payment Service has no default provider, and refuses to start with the simulator in the production profile |
 | Password guessing | Per address, the gateway allows 10 attempts at once and then one every 6 seconds. Per account, 10 failures in a row lock it for 15 minutes. An attacker can use this to keep an account locked |
 | SQL injection | Bound parameters only; sort fields from a fixed list |
 | Cross-site scripting | React escaping, a strict content security policy, no token in browser storage |
 | Cross-site request forgery | The API uses a bearer header; the one cookie is `SameSite=Strict` |
-| Card data exposure | The card form is hosted by the provider; Veyra never receives the number |
+| Card data exposure | The card form is hosted by the provider; Veyra never receives the number. The client secret is deleted once the payment has ended |
 | Secrets and personal data in logs | No logging of tokens, passwords, cookies, webhook bodies or message contents |
 | Forged or malformed message | Every payload is validated. Invalid ones go to a dead letter topic. Forging is not prevented until Kafka has authentication |
 | Vulnerable dependency | CI scans every image and fails if a high or critical vulnerability has a fix |
@@ -48,7 +50,7 @@ If Redis is down, general rate limiting lets requests through, because it protec
 
 Role changes, price changes, stock adjustments, refunds, warehouse changes and operator recovery actions are recorded with the actor, time, target, and old and new values. The application role will be able to insert and read these rows, but not change or delete them. That requires migrations to run under a separate role, because a table's owner can always change it.
 
-Identity records role and password changes, Catalog records every change with old and new prices, and Inventory records adjustments and transfers. The restriction of the database role is planned for Phase 8.
+Identity records role and password changes, Catalog records every change with old and new prices, Inventory records adjustments and transfers, Order records refunds and retried steps, and Payment records refunds made by hand. Replayed dead letters are recorded by the service concerned; Cart has no database and only logs them. The restriction of the database role is planned for Phase 8.
 
 ## Infrastructure
 
