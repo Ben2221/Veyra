@@ -17,3 +17,4 @@ Each record explains one decision, its alternatives and its cost. An accepted re
 | [0011](0011-spring-boot-version.md) | Spring Boot version | Accepted |
 | [0012](0012-admin-refund-through-the-order-service.md) | Admin refunds go through the Order Service | Accepted |
 | [0013](0013-analytics-stores-facts.md) | Analytics stores facts, not totals | Accepted |
+| [0014](0014-one-frontend-behind-nginx.md) | One frontend, served by Nginx on the API's origin | Proposed |

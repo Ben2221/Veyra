@@ -6,7 +6,7 @@ Veyra is a distributed commerce and order management platform. It coordinates pr
 
 Its focus is the hard part of commerce: an order involves stock, money and goods held by different systems that cannot share a transaction. Veyra is designed so that stock is never oversold, a retry never charges twice, and an interrupted order always reaches a known state.
 
-> **Status: Phase 6 of 8, fulfillment and notifications.** All backend services exist. Through the API, customers can register, browse products, order, pay, cancel and follow their parcel, and they get an email about every step. Warehouse staff pick, pack and ship, and administrators see reports. Payments go to a simulated provider, and no carrier is connected. There is no user interface yet. [PROJECT_STATUS.md](PROJECT_STATUS.md) lists what has and has not been verified.
+> **Status: Phase 7 of 8, frontend.** Customers shop, pay, cancel and follow their parcel in a web storefront, and get an email about every step. Staff run the catalogue, orders, warehouses, stock, payments and refunds in an admin area with reports. Payments go to a simulated provider, and no carrier is connected. [PROJECT_STATUS.md](PROJECT_STATUS.md) lists what has and has not been verified.
 
 ## Architecture
 
@@ -40,11 +40,11 @@ docker compose up -d --build
 scripts/verify-infra.sh    # tests database isolation, topics, Redis and telemetry
 scripts/verify-api.sh      # tests the API through the gateway
 scripts/verify-messages.sh # tests the messages this caused; needs Python with jsonschema
-
-curl 'http://localhost:8080/api/v1/products/search?q=mug'
 ```
 
-This starts the API Gateway, Identity, Catalog, Cart, Inventory, Order, Payment, Fulfillment, Notification, Analytics, a payment simulator, PostgreSQL, two Redis instances, Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit. Addresses and troubleshooting are in [deployment.md](docs/deployment.md#development).
+Open http://localhost:8000 to shop, and http://localhost:8000/admin to sign in with `IDENTITY_ADMIN_EMAIL` and `IDENTITY_ADMIN_PASSWORD` from `.env`. Payments use the simulator: no card is needed. The API is at http://localhost:8080/api/v1.
+
+This starts the frontend, the API Gateway, Identity, Catalog, Cart, Inventory, Order, Payment, Fulfillment, Notification, Analytics, a payment simulator, PostgreSQL, two Redis instances, Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit. Addresses and troubleshooting are in [deployment.md](docs/deployment.md#development).
 
 ## Repository
 
@@ -57,7 +57,7 @@ docs/                     Architecture and decision records
 infra/                    PostgreSQL, Kafka, Prometheus, Grafana and Tempo configuration
 scripts/                  Setup and verification
 services/                 Backend services
-frontend/                 Storefront and admin dashboard, from Phase 7
+frontend/                 Storefront and admin dashboard (React)
 ```
 
 ## Documentation

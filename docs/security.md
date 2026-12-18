@@ -61,9 +61,19 @@ Identity records role and password changes, Catalog records every change with ol
 - Development ports are bound to `127.0.0.1`. The production overlay publishes none.
 
 - Health and metrics are on port 9000, which is not published and not routed by the gateway.
-- The gateway ignores `X-Forwarded-For`, because clients can forge it. When Nginx is added, it must be configured as a trusted proxy, or all clients will share one rate limit.
+- The gateway ignores `X-Forwarded-For`, because clients can forge it. It takes the client's address from `X-Real-IP` only when the connection comes from an address in `veyra.gateway.trusted-proxies`. Compose gives the frontend's Nginx a fixed address on the `edge` network (`EDGE_PROXY_ADDRESS`) and trusts that one; Nginx overwrites any `X-Real-IP` a client sends. Without this, every shopper behind Nginx would share one rate limit.
+- Only the gateway and Nginx join the `edge` network.
 
 CI confirms the database isolation on a running stack.
+
+## Browser
+
+- Nginx serves the application with a Content-Security-Policy: scripts, styles, fonts and API calls only from its own origin, images also from `data:` and `https:`, and no framing, plugins or `<base>`. Inline `style` attributes are allowed, because charts position elements with them; inline scripts and `<style>` elements are not. The payment page's origin is added to `connect-src` only where a provider is configured (`PAYMENT_CHECKOUT_ORIGIN`).
+- Also `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone, location and payment handlers, and `Cross-Origin-Opener-Policy: same-origin`. Nginx does not announce its version.
+- The page and the API share one origin, so the API needs no CORS for the application, and the refresh cookie stays first-party.
+- The access token is never written to browser storage. Only the theme choice is stored.
+- The admin routes check roles only for convenience. Every role is enforced by the gateway and the services.
+- `Strict-Transport-Security` is not sent yet, because nothing serves HTTPS. It comes with TLS in Phase 8.
 
 ## Not yet protected
 

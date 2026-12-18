@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Frontend: one React and TypeScript application with a storefront (catalogue, search, filters, product pages, cart, checkout, simulated payment, order history and tracking, profile) and an admin area (overview, analytics, products, categories, orders, fulfillment, inventory, warehouses, customers, payments, refunds and emails), in light and dark themes.
+- The frontend is served by Nginx in Compose on http://localhost:8000, with a Content-Security-Policy, and forwards `/api` to the gateway.
+- The gateway takes the client's address from `X-Real-IP` when the connection comes from a trusted proxy (`veyra.gateway.trusted-proxies`).
+- Pictures for the sample products.
+- Component tests with Vitest and React Testing Library, and Playwright tests of an order from registration to delivery on the running stack.
+- A frontend workflow in CI, and a scan of the frontend image.
 - Fulfillment Service: warehouses, picking, packing, shipments with tracking number, and delivery.
 - Orders continue to `PROCESSING`, `SHIPPED` and `DELIVERED`, and show their carrier and tracking number.
 - Inventory takes shipped goods out of stock and follows the warehouses and workload of Fulfillment.

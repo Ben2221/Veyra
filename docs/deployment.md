@@ -14,7 +14,8 @@ scripts/verify-messages.sh # tests the messages this caused; needs Python with j
 
 | Service | Address | Sign-in |
 |---|---|---|
-| API | http://localhost:8080/api/v1 | `IDENTITY_ADMIN_EMAIL` and `IDENTITY_ADMIN_PASSWORD` from `.env`, or register |
+| Storefront and admin | http://localhost:8000, admin at `/admin` | `IDENTITY_ADMIN_EMAIL` and `IDENTITY_ADMIN_PASSWORD` from `.env`, or register |
+| API | http://localhost:8080/api/v1, also http://localhost:8000/api/v1 | The same |
 | Grafana | http://localhost:3000 | `admin` and `GRAFANA_ADMIN_PASSWORD` from `.env` |
 | Prometheus | http://localhost:9090 | None |
 | Kafka UI | http://localhost:8090 | None |
@@ -37,6 +38,9 @@ Stop with `docker compose down`. Adding `-v` also **deletes all data**.
 - **`bad interpreter` or `\r` errors:** a script has Windows line endings. `.gitattributes` prevents this in a fresh clone.
 - **`kafka-init` shows `Exited (0)`:** this is correct. It creates the topics and stops.
 - **`payment-service` restarts again and again:** no payment provider is configured. The development overlay sets the simulator; check that `compose.override.yaml` is used.
+- **`frontend` fails with `Pool overlaps with other one on this address space`:** the `edge` network's range is taken on this host. Set another `EDGE_SUBNET` in `.env`, and an `EDGE_PROXY_ADDRESS` inside it.
+- **Every shopper is rate-limited together:** the gateway does not trust Nginx. `EDGE_PROXY_ADDRESS` must be Nginx's address; `docker compose config` shows both values.
+- **The test payment fails with a Content-Security-Policy error in the browser console:** `PAYMENT_CHECKOUT_ORIGIN` of the frontend does not match the simulator's address, for example after changing `PAYMENT_SIMULATOR_HOST_PORT` without recreating the frontend.
 - **Orders stay `PENDING`:** check that Inventory runs, then the alerts in Prometheus and the topics ending in `.dlt` in Kafka UI.
 
 ## Topology
@@ -71,7 +75,7 @@ flowchart TB
 docker compose -f compose.yaml -f compose.prod.yaml up -d
 ```
 
-This publishes no ports, isolates the data network, rotates logs and always restarts containers. It suits a demonstration server. One host is still a single point of failure, and it becomes reachable only when Nginx is added.
+This publishes no ports, isolates the data network, rotates logs and always restarts containers. It suits a demonstration server. One host is still a single point of failure. The frontend's Nginx is the entry point, but it stays unpublished until TLS is in front of it in Phase 8: browsers send the `Secure` refresh cookie only over HTTPS, so signing in would not survive a reload.
 
 The Notification Service needs a mail server: set the `SMTP_` variables and `MAIL_FROM` in `.env`. It is the only service with a route to the internet. No real mail server has been tried yet.
 

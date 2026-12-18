@@ -21,8 +21,8 @@
 | Messaging | Testcontainers Kafka | Outbox, deduplication, retries, dead letters | Phase 4 |
 | Saga and webhooks | Testcontainers, payment simulator | Every compensation, races, lost, repeated and forged webhooks, provider outage | Phase 5 |
 | Emails | Testcontainers with Mailpit | Text, order of arrival, repeated events, mail server outage | Phase 6 |
-| Component | React Testing Library | Forms and loading, error and empty states | Phase 7 |
-| End to end | Playwright | Order placement through the browser | Phase 7 |
+| Component | Vitest, React Testing Library | Catalogue, product, cart, sign-in, checkout and payment, admin guards, refunds and fulfillment, charts; loading, error and empty states; the API client's refresh and error handling | Phase 7 |
+| End to end | Playwright, on the running stack | A new customer orders and pays, the warehouse picks, packs, ships and delivers in the admin area, the customer sees the delivery; a declined payment followed by a successful one | Phase 7 |
 | Load | Selected in Phase 8 | Throughput limits | Phase 8 |
 
 Testcontainers needs a running Docker engine, so Docker becomes a hard requirement for development from Phase 2.
@@ -71,9 +71,13 @@ python scripts/validate_contracts.py    # needs the jsonschema package
 scripts/verify-infra.sh                 # needs the running stack
 scripts/verify-api.sh                   # needs the running stack
 scripts/verify-messages.sh              # after verify-api.sh; needs the jsonschema package
+(cd frontend && npm test)               # component tests; needs Node.js 24
+(cd frontend && npm run e2e)            # needs the running stack; see frontend/README.md
 ```
 
-Without Java or Docker, push a branch named `phase-*`. The workflow `services.yml` runs the tests and scans the images, and `platform.yml` starts the stack and runs the other scripts.
+Component tests replace Axios's HTTP adapter, so the real API client, its interceptors and its error mapping run in every test. They do not check layout; screens were also inspected in Chrome in both themes and at a phone's width, against mocked answers.
+
+Without Java or Docker, push a branch named `phase-*`. The workflow `services.yml` runs the tests and scans the images, `frontend.yml` checks, tests and builds the frontend and scans its image, and `platform.yml` starts the stack, runs the other scripts and then the Playwright tests. Their report, with a screenshot of each stage, is kept as the `playwright-report` artifact.
 
 ## Results
 
