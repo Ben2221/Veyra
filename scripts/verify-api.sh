@@ -209,7 +209,7 @@ eventually "empty the cart" '"items":[]' "${customer[@]}" "$base/cart"
 request "find its payment" 200 '"paymentId":"' "${admin[@]}" "$base/admin/orders/$order"
 payment="$(sed -n 's/.*"paymentId":"\([^"]*\)".*/\1/p' "$body_file")"
 request "refuse a refund before delivery" 409 INVALID_ORDER_STATE "${admin[@]}" -X POST "$base/payments/$payment/refund"
-request "cancel the paid order" 202 '"status":"REFUND_PENDING"' "${customer[@]}" -X POST "$base/orders/$order/cancel"
+request "cancel the paid order" 202 '"status":"CANCELLATION_PENDING"' "${customer[@]}" -X POST "$base/orders/$order/cancel"
 eventually "refund it" '"status":"REFUNDED"' "${customer[@]}" "$base/orders/$order"
 
 request "fill the cart again" 200 '"subtotal":{"amountMinor":1800' "${customer[@]}" "${json[@]}" \
@@ -226,8 +226,59 @@ payable_order
 pays "pay without a webhook" "$order" APPROVE_WITHOUT_WEBHOOK 200
 eventually "find out by asking the provider" '"status":"CONFIRMED"' "${customer[@]}" "$base/orders/$order"
 
+echo "Fulfillment"
+eventually "assign the order to a warehouse" '"status":"ASSIGNED"' "${admin[@]}" "$base/fulfillment/orders?orderId=$order"
+parcel="$(sed -n 's/.*"items":\[{"id":"\([^"]*\)".*/\1/p' "$body_file")"
+step() {
+  request "$1" "$2" "$3" "${admin[@]}" "${json[@]}" -X POST -d "$shipment" "$base/fulfillment/orders/$parcel/$4"
+}
+shipment="{\"carrier\":\"Sample Carrier\",\"trackingNumber\":\"CHECK-$(date +%s)\"}"
+request "refuse warehouse work to a customer" 403 FORBIDDEN "${customer[@]}" "$base/fulfillment/orders"
+step "refuse to pack what was not picked" 409 INVALID_FULFILLMENT_STATE pack
+step "pick it" 200 '"status":"PICKING"' pick
+eventually "tell the customer that work has begun" '"status":"PROCESSING"' "${customer[@]}" "$base/orders/$order"
+step "pack it" 200 '"status":"PACKED"' pack
+step "hand it to the carrier" 200 '"status":"SHIPPED"' ship
+eventually "show the tracking number" '"trackingNumber":"CHECK-' "${customer[@]}" "$base/orders/$order"
+request "refuse to cancel a shipped order" 409 INVALID_ORDER_STATE "${customer[@]}" -X POST "$base/orders/$order/cancel"
+step "confirm the delivery" 200 '"status":"DELIVERED"' deliver
+eventually "complete the order" '"status":"DELIVERED"' "${customer[@]}" "$base/orders/$order"
+
+# Inactive, so that it never takes part in real orders.
+request "open a warehouse" 201 '"code":"CHECK-' "${admin[@]}" "${json[@]}" "$base/admin/warehouses" -d "{
+  \"code\":\"CHECK-$(date +%s)\",\"name\":\"Check\",\"active\":false,\"priority\":1000,\"dailyCapacity\":10,
+  \"address\":{\"line1\":\"3 Example Street\",\"city\":\"Springfield\",\"postalCode\":\"12345\",\"countryCode\":\"US\"}}"
+warehouse="$(sed -n 's/^{"id":"\([^"]*\)".*/\1/p' "$body_file")"
+eventually "store goods in it" '"onHand":5' "${admin[@]}" "${json[@]}" -H "Idempotency-Key: $(new_uuid)" \
+  -d "{\"warehouseId\":\"$warehouse\",\"sku\":\"$sku\",\"quantityDelta\":5,\"reason\":\"RECEIVED\"}" \
+  "$base/admin/inventory/adjustments"
+
+echo "Notifications"
+for subject in "We received your payment" "Your order is confirmed" "Your order is on its way" \
+  "Your order was delivered" "Your order is cancelled" "We returned your payment" "We could not fulfil your order"; do
+  eventually "send \"$subject\"" "\"Subject\":\"$subject" -G --data-urlencode "query=to:\"$email\"" \
+    "http://localhost:${MAILPIT_UI_HOST_PORT}/api/v1/search"
+done
+request "list what was sent" 200 '"type":"ORDER_SHIPPED","status":"SENT"' "${admin[@]}" \
+  "$base/admin/notifications?orderId=$order"
+
+echo "Analytics"
+eventually "report revenue" '"grossMinor":' "${admin[@]}" "$base/admin/analytics/revenue"
+eventually "report how orders end" '"INVENTORY_UNAVAILABLE":' "${admin[@]}" "$base/admin/analytics/orders"
+eventually "report product performance" '"productId":"0197a1c0-0000-7000-8000-00000000a001"' "${admin[@]}" \
+  "$base/admin/analytics/products"
+eventually "report what was missing" '"shortages":[{"sku":"LAMP-TASK"' "${admin[@]}" "$base/admin/analytics/inventory"
+eventually "report how fast warehouses work" '"medianHoursInTransit":0' "${admin[@]}" "$base/admin/analytics/fulfillment"
+request "refuse reports to a customer" 403 FORBIDDEN "${customer[@]}" "$base/admin/analytics/revenue"
+
+echo "Returns"
+request "find the payment of the delivered order" 200 '"paymentId":"' "${admin[@]}" "$base/admin/orders/$order"
+payment="$(sed -n 's/.*"paymentId":"\([^"]*\)".*/\1/p' "$body_file")"
+request "refund it" 202 "" "${admin[@]}" -X POST "$base/payments/$payment/refund"
+eventually "complete the refund" '"status":"REFUNDED"' "${customer[@]}" "$base/orders/$order"
+
 echo "Operators"
-for service in catalog cart inventory order payment; do
+for service in catalog cart inventory order payment fulfillment notification analytics; do
   request "find no dead letters in $service" 200 '[]' "${admin[@]}" "$base/admin/dead-letters/$service"
 done
 request "refuse them to a customer" 403 FORBIDDEN "${customer[@]}" "$base/admin/dead-letters/cart"
@@ -252,6 +303,7 @@ trace() {
 }
 trace "one trace covers the gateway, the cart and the catalogue" api-gateway cart-service catalog-service
 trace "one trace follows an order through Kafka and back" api-gateway order-service inventory-service order-service
+trace "one trace leads from the payment to the warehouse" payment-service order-service fulfillment-service
 
 echo
 if (( failures > 0 )); then

@@ -18,9 +18,10 @@ import java.util.UUID;
 @Table(name = "order_sagas")
 public class OrderSaga {
 
-    /** Each step except the customer's payment waits for the reply to one command. */
+    /** Each step except AWAITING_PAYMENT and FULFILLING, which wait for people, waits for the reply to one command. */
     public enum Step {
-        RESERVING, INITIATING_PAYMENT, AWAITING_PAYMENT, CLOSING_PAYMENT, COMMITTING, RELEASING, REFUNDING, DONE
+        RESERVING, INITIATING_PAYMENT, AWAITING_PAYMENT, CLOSING_PAYMENT, COMMITTING, FULFILLING,
+        CANCELLING_FULFILLMENT, RELEASING, REFUNDING, DONE
     }
 
     public enum RefundReason { ORDER_CANCELLED, STOCK_UNAVAILABLE, ADMIN_REQUEST }
@@ -109,6 +110,10 @@ public class OrderSaga {
 
     public UUID getReservationId() {
         return reservationId;
+    }
+
+    public UUID getWarehouseId() {
+        return warehouseId;
     }
 
     public UUID getPaymentId() {

@@ -1,0 +1,58 @@
+server:
+  port: 8088
+
+spring:
+  application:
+    name: notification-service
+  config:
+    import: classpath:veyra-defaults.yml,classpath:veyra-messaging.yml
+  datasource:
+    url: jdbc:postgresql://localhost:5433/veyra_notification
+    username: veyra_notification
+    hikari:
+      data-source-properties:
+        # Otherwise the driver writes rejected values, such as email addresses, into the logs.
+        logServerErrorDetail: false
+  kafka:
+    consumer:
+      # Also part of the names of the dead letter topics.
+      group-id: notification
+  mail:
+    # Mailpit, which keeps every email instead of delivering it.
+    host: localhost
+    port: 1025
+    properties:
+      # Without these, a mail server that does not answer would block the worker forever.
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/.well-known/jwks.json
+
+management:
+  health:
+    # A mail server that is down must not make the service look broken. Emails wait for it.
+    mail:
+      enabled: false
+
+veyra:
+  notification:
+    from: orders@veyra.example
+    worker-interval: PT1S
+    # Doubles after each failure: 30 seconds, 1 minute and so on. The tenth and last attempt is about 3 hours later.
+    retry-interval: PT30S
+
+---
+spring:
+  config:
+    activate:
+      on-profile: production
+  mail:
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      # Never send a password or an address over an unencrypted connection.
+      "[mail.smtp.starttls.required]": true

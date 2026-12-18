@@ -41,6 +41,9 @@ class GatewayIT {
         registry.add("veyra.services.identity", GatewayIT::backendUrl);
         registry.add("veyra.services.inventory", GatewayIT::backendUrl);
         registry.add("veyra.services.order", GatewayIT::backendUrl);
+        registry.add("veyra.services.fulfillment", GatewayIT::backendUrl);
+        registry.add("veyra.services.notification", GatewayIT::backendUrl);
+        registry.add("veyra.services.analytics", GatewayIT::backendUrl);
         // Nothing listens here.
         registry.add("veyra.services.payment", () -> "http://localhost:1");
         registry.add("veyra.services.catalog", () -> "http://localhost:1");
@@ -96,12 +99,20 @@ class GatewayIT {
     }
 
     @Test
-    void warehouseManagersReachInventoryButNoOtherAdminPath() {
+    void warehouseManagersReachOnlyWhatTheyWorkWith() {
         String manager = TestIdentity.token(UUID.randomUUID(), "WAREHOUSE_MANAGER");
         given().auth().oauth2(manager).when().get("/api/v1/admin/inventory/transfers").then().statusCode(200);
-        given().auth().oauth2(manager).when().get("/api/v1/admin/customers").then().statusCode(403);
-        given().auth().oauth2(TestIdentity.token(UUID.randomUUID(), "CUSTOMER"))
-                .when().get("/api/v1/admin/inventory/transfers").then().statusCode(403);
+        given().auth().oauth2(manager).when().get("/api/v1/fulfillment/orders").then().statusCode(200);
+        given().auth().oauth2(manager).when().get("/api/v1/admin/warehouses").then().statusCode(200);
+        given().auth().oauth2(manager).when().post("/api/v1/admin/warehouses").then().statusCode(403);
+        for (String path : new String[] {"customers", "analytics/revenue", "notifications"}) {
+            given().auth().oauth2(manager).when().get("/api/v1/admin/" + path).then().statusCode(403);
+            given().auth().oauth2(TestIdentity.token(UUID.randomUUID(), "ADMIN"))
+                    .when().get("/api/v1/admin/" + path).then().statusCode(200);
+        }
+        String customer = TestIdentity.token(UUID.randomUUID(), "CUSTOMER");
+        given().auth().oauth2(customer).when().get("/api/v1/admin/inventory/transfers").then().statusCode(403);
+        given().auth().oauth2(customer).when().get("/api/v1/fulfillment/orders").then().statusCode(403);
     }
 
     /** In this test the Order Service answers and the Payment Service does not. */

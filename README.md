@@ -6,7 +6,7 @@ Veyra is a distributed commerce and order management platform. It coordinates pr
 
 Its focus is the hard part of commerce: an order involves stock, money and goods held by different systems that cannot share a transaction. Veyra is designed so that stock is never oversold, a retry never charges twice, and an interrupted order always reaches a known state.
 
-> **Status: Phase 5 of 8, payments.** Through the API, customers can register, browse products, fill a cart, order, pay, cancel and get their money back. Payments go to a simulated provider; a real one is not connected yet. Nothing is shipped yet. [PROJECT_STATUS.md](PROJECT_STATUS.md) lists what has and has not been verified.
+> **Status: Phase 6 of 8, fulfillment and notifications.** All backend services exist. Through the API, customers can register, browse products, order, pay, cancel and follow their parcel, and they get an email about every step. Warehouse staff pick, pack and ship, and administrators see reports. Payments go to a simulated provider, and no carrier is connected. There is no user interface yet. [PROJECT_STATUS.md](PROJECT_STATUS.md) lists what has and has not been verified.
 
 ## Architecture
 
@@ -26,6 +26,7 @@ flowchart LR
 | State changed but message lost | Transactional outbox | [Outbox](docs/saga-pattern.md#transactional-outbox) |
 | Messages arriving twice | Deduplication in the consumer's transaction | [Idempotency](docs/saga-pattern.md#idempotency) |
 | Payment result unknown | The provider decides before stock is released | [Payment timeout](docs/saga-pattern.md#payment-timeout) |
+| Cancelled while being shipped | Fulfillment decides under a row lock, before money moves | [Compensation](docs/saga-pattern.md#compensation) |
 | Webhooks lost, repeated or forged | Signature, deduplication and regular questions to the provider | [Payment Service](docs/saga-pattern.md#inside-the-payment-service) |
 | A process that stopped | Alerts, and tools to retry a step or replay messages | [Operator recovery](docs/saga-pattern.md#operator-recovery) |
 
@@ -43,7 +44,7 @@ scripts/verify-messages.sh # tests the messages this caused; needs Python with j
 curl 'http://localhost:8080/api/v1/products/search?q=mug'
 ```
 
-This starts the API Gateway, Identity, Catalog, Cart, Inventory, Order, Payment, a payment simulator, PostgreSQL, two Redis instances, Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit. Addresses and troubleshooting are in [deployment.md](docs/deployment.md#development).
+This starts the API Gateway, Identity, Catalog, Cart, Inventory, Order, Payment, Fulfillment, Notification, Analytics, a payment simulator, PostgreSQL, two Redis instances, Kafka, Kafka UI, Prometheus, Grafana, Tempo and Mailpit. Addresses and troubleshooting are in [deployment.md](docs/deployment.md#development).
 
 ## Repository
 

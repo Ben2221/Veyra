@@ -1,0 +1,29 @@
+server:
+  port: 8087
+
+spring:
+  application:
+    name: fulfillment-service
+  config:
+    import: classpath:veyra-defaults.yml,classpath:veyra-messaging.yml
+  datasource:
+    url: jdbc:postgresql://localhost:5433/veyra_fulfillment
+    username: veyra_fulfillment
+    hikari:
+      data-source-properties:
+        # Otherwise the driver writes rejected values, such as addresses, into the logs.
+        logServerErrorDetail: false
+  kafka:
+    consumer:
+      # Also part of the names of the dead letter topics.
+      group-id: fulfillment
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/.well-known/jwks.json
+
+veyra:
+  fulfillment:
+    # How soon Inventory learns that a warehouse has more or fewer open orders.
+    load-interval: PT5S

@@ -1,6 +1,6 @@
 # Database design
 
-Identity, Catalog, Cart, Inventory, Order and Payment exist, and their Flyway migrations are the source of truth for exact columns. The other services are design.
+The Flyway migrations of the services are the source of truth for exact columns.
 
 ## Ownership
 
@@ -43,7 +43,7 @@ Each service that publishes messages has an outbox, and each PostgreSQL-backed c
 | `outbox_messages` | `id BIGINT IDENTITY`, `event_id`, `topic`, `partition_key`, `envelope JSONB`, `traceparent`, `attempts`, `published_at`, `parked_at` | `UNIQUE (event_id)`; partial index on `id WHERE published_at IS NULL` |
 | `processed_messages` | `consumer`, `event_id`, `processed_at` | `PRIMARY KEY (consumer, event_id)`; index on `processed_at` for cleanup |
 
-Two consumers need no deduplication table, because repeating their work has no effect. Cart, which has no PostgreSQL database, deletes a cart by ID. Catalog keeps a stock level only if its version is newer.
+Three consumers need no deduplication table, because repeating their work has no effect. Cart, which has no PostgreSQL database, deletes a cart by ID. Catalog keeps a stock level only if its version is newer. Analytics stores facts that stay the same however often they are told ([ADR 0013](adr/0013-analytics-stores-facts.md)).
 
 ### Inventory
 
@@ -171,7 +171,7 @@ erDiagram
     }
 ```
 
-- The order also stores the shipping address.
+- The order also stores the shipping address, and the carrier and tracking number once it has shipped.
 - Product name and unit price are copied onto the line. A later catalogue change must not rewrite past orders.
 - Index `orders (customer_id, created_at DESC)` serves order history; `orders (status, created_at DESC)` serves the admin list.
 - Partial index on `order_sagas (deadline_at) WHERE deadline_at IS NOT NULL` serves the deadline job.
@@ -237,9 +237,9 @@ erDiagram
 |---|---|---|
 | Identity | `users`, `user_roles`, `sessions`, `refresh_tokens`, `audit_log` | Unique `email`, which a check keeps in lower case; unique `token_hash`. Each login is one `sessions` row, and locking it stops a refresh from slipping past a simultaneous revocation |
 | Catalog | `categories`, `products`, `product_variants`, `product_images`, `availability_ref`, `audit_log` | Unique SKU; unique category slug; GIN index on a generated `tsvector` for search; indexes on `(category_id, status)`, newest first and price; `price_minor >= 0`. `availability_ref` is Catalog's copy of stock levels, keyed by `(warehouse_id, sku)` |
-| Fulfillment | `warehouses`, `fulfillment_orders`, `fulfillment_lines`, `shipments`, `shipment_events` | Unique warehouse code; unique `order_id`; index `(warehouse_id, status, created_at)` for the work queue |
-| Notification | `order_contacts`, `notifications` | Unique `(event_id, channel)`, so a message is recorded once |
-| Analytics | `daily_revenue`, `product_sales`, `stock_levels`, `fulfillment_times`, `order_facts`, `product_ref` | Keyed by reporting dimension; updated by upsert |
+| Fulfillment | `warehouses`, `fulfillment_orders`, `fulfillment_lines`, `shipments`, `audit_log` | Unique warehouse code; unique `order_id`; one shipment per order; unique `(carrier, tracking_number)`; index `(warehouse_id, status, created_at)` for the work queue |
+| Notification | `order_contacts`, `notifications`, `audit_log` | Unique `(order_id, type)`, so a customer gets each email once; partial index on `next_attempt_at` for the worker |
+| Analytics | `order_facts`, `order_line_facts`, `shortages`, `stock_levels`, `warehouse_ref`, `product_ref`, `audit_log` | One row per order with the time of each step; indexes on the times that reports filter by. Copies of other services' state carry a version |
 
 Product search uses PostgreSQL full-text search. A search engine would be another system to run and synchronise, and a catalogue of this size does not need one.
 
@@ -267,3 +267,4 @@ No transaction stays open during a network call to another service, the payment 
 | Expired refresh tokens | 30 days after expiry | Detecting reuse |
 | Carts | 30 days after last change | Redis expiry |
 | Notification contact details | 180 days | Personal data; needed only while an order is active |
+| Analytics facts | Indefinitely | They contain no personal data, and Kafka cannot supply them again after 7 days |

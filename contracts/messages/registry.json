@@ -259,9 +259,7 @@
       "partitionKey": "orderId",
       "producer": "payment",
       "consumers": [
-        "order",
-        "notification",
-        "analytics"
+        "order"
       ],
       "schema": "payment/PaymentFailed.v1.schema.json"
     },
@@ -299,8 +297,7 @@
       "partitionKey": "orderId",
       "producer": "payment",
       "consumers": [
-        "order",
-        "analytics"
+        "order"
       ],
       "schema": "payment/RefundFailed.v1.schema.json"
     },
@@ -349,8 +346,7 @@
       "partitionKey": "orderId",
       "producer": "fulfillment",
       "consumers": [
-        "order",
-        "analytics"
+        "order"
       ],
       "schema": "fulfillment/FulfillmentCancelled.v1.schema.json"
     },

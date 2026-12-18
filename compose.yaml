@@ -19,6 +19,7 @@ x-service-environment: &service-environment
   MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://tempo:4318/v1/traces
 
 services:
+  # Does not wait for Payment, Notification and Analytics: the shop is useful without them.
   api-gateway:
     <<: *service
     image: veyra/api-gateway:local
@@ -38,6 +39,8 @@ services:
         condition: service_healthy
       order-service:
         condition: service_healthy
+      fulfillment-service:
+        condition: service_healthy
     environment:
       <<: *service-environment
       VEYRA_SERVICES_IDENTITY: http://identity-service:8081
@@ -46,6 +49,9 @@ services:
       VEYRA_SERVICES_INVENTORY: http://inventory-service:8084
       VEYRA_SERVICES_ORDER: http://order-service:8085
       VEYRA_SERVICES_PAYMENT: http://payment-service:8086
+      VEYRA_SERVICES_FULFILLMENT: http://fulfillment-service:8087
+      VEYRA_SERVICES_NOTIFICATION: http://notification-service:8088
+      VEYRA_SERVICES_ANALYTICS: http://analytics-service:8089
       SPRING_DATA_REDIS_HOST: redis-cache
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?run scripts/init-env.sh}
 
@@ -165,6 +171,61 @@ services:
       SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_payment
       SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD:?run scripts/init-env.sh}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+
+  fulfillment-service:
+    <<: *service
+    image: veyra/fulfillment-service:local
+    build:
+      context: services
+      dockerfile: fulfillment-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *service-environment
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_fulfillment
+      SPRING_DATASOURCE_PASSWORD: ${FULFILLMENT_DB_PASSWORD:?run scripts/init-env.sh}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+
+  # Needs a mail server, which the overlays configure. Without one, emails wait in its database.
+  notification-service:
+    <<: *service
+    image: veyra/notification-service:local
+    build:
+      context: services
+      dockerfile: notification-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *service-environment
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_notification
+      SPRING_DATASOURCE_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?run scripts/init-env.sh}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+
+  analytics-service:
+    <<: *service
+    image: veyra/analytics-service:local
+    build:
+      context: services
+      dockerfile: analytics-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *service-environment
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veyra_analytics
+      SPRING_DATASOURCE_PASSWORD: ${ANALYTICS_DB_PASSWORD:?run scripts/init-env.sh}
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
 
   postgres:

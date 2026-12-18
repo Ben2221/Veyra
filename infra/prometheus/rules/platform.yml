@@ -57,3 +57,12 @@ groups:
           severity: critical
         annotations:
           summary: "{{ $value }} webhook(s) contradict what Veyra knows about a payment"
+
+  - name: notifications
+    rules:
+      - alert: EmailsNotSent
+        expr: veyra_notifications_stuck > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} email(s) could not be sent and need an operator"

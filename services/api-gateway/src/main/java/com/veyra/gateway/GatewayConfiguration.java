@@ -49,7 +49,9 @@ public class GatewayConfiguration {
                         .pathMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**").permitAll()
                         // The payment provider has no token. The Payment Service checks its signature.
                         .pathMatchers(HttpMethod.POST, "/api/v1/payments/webhooks").permitAll()
-                        .pathMatchers("/api/v1/admin/inventory/**").hasAnyRole("ADMIN", "WAREHOUSE_MANAGER")
+                        .pathMatchers("/api/v1/admin/inventory/**", "/api/v1/fulfillment/**")
+                        .hasAnyRole("ADMIN", "WAREHOUSE_MANAGER")
+                        .pathMatchers(HttpMethod.GET, "/api/v1/admin/warehouses").hasAnyRole("ADMIN", "WAREHOUSE_MANAGER")
                         .pathMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(server -> server

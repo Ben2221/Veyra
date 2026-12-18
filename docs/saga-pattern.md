@@ -1,6 +1,6 @@
 # Order saga, outbox and failure handling
 
-**Status:** everything up to `CONFIRMED` is implemented, with every compensation that involves stock and payment, the deadlines and the operator tools. Fulfillment follows in Phase 6; until then the process ends when an order is confirmed, and `CancelFulfillment` is not sent. The only payment provider so far is the simulator ([ADR 0009](adr/0009-payment-provider.md)).
+**Status:** implemented, with every compensation, the deadlines and the operator tools. The only payment provider so far is the simulator ([ADR 0009](adr/0009-payment-provider.md)).
 
 The Order Service orchestrates the saga. It stores the current step in `order_sagas`, sends commands over Kafka and reacts to the replies. [ADR 0002](adr/0002-orchestrated-saga-over-kafka.md) explains why orchestration was chosen over choreography.
 
@@ -37,7 +37,16 @@ sequenceDiagram
     Note over O: CONFIRMED
     O-)F: FulfillmentRequested
     O-)N: OrderConfirmed
+    F-)O: FulfillmentStarted
+    Note over O: PROCESSING
+    F-)O: ShipmentCreated
+    Note over O: SHIPPED
+    F-)I: ShipmentCreated
+    F-)O: ShipmentDelivered
+    Note over O: DELIVERED
 ```
+
+Fulfillment also informs Notification, which writes to the customer about every step that matters to them.
 
 ### The added commit step
 
@@ -60,6 +69,8 @@ If the hold has expired, Inventory tries to take the stock again in the same tra
 | Refund fails | Retry, then flag for an operator | Stays `REFUND_PENDING` |
 
 One declined card is not a failed payment. The customer can try another card until the payment window closes.
+
+Once an order is confirmed, only Fulfillment knows whether it has left. The saga therefore sends `CancelFulfillment` first and moves neither goods nor money until it has the answer. Fulfillment locks its order for a shipment and for a cancellation, so exactly one of them wins. If it refuses, the order continues as `SHIPPED`.
 
 When a paid order is cancelled, `ReleaseInventory` and `RefundPayment` are sent in the same transaction, and the saga waits only for the refund. Inventory cannot refuse the release, and a technical failure there ends in a dead letter, which raises an alert. The customer's money does not wait for it.
 
@@ -118,10 +129,10 @@ A scheduled job in the Order Service checks every 5 seconds for sagas past their
 
 | Waiting for | Deadline | When it passes |
 |---|---|---|
-| Reply to `ReserveInventory`, `InitiatePayment`, `CommitReservation` or `ReleaseInventory` | 60 s | Resend the command. After 5 attempts, set `needs_attention` |
+| Reply to `ReserveInventory`, `InitiatePayment`, `CommitReservation`, `CancelFulfillment` or `ReleaseInventory` | 60 s | Resend the command. After 5 attempts, set `needs_attention` |
 | Customer payment | 15 min | Send `CancelPayment` |
 | Reply to `CancelPayment` | 2 min | Resend, with increasing delay, until answered. Alert after 5 attempts |
-| Reply to `CancelFulfillment` | 2 min | Resend. After 5 attempts, set `needs_attention` |
+| Warehouse work | None | Picking can take days. `GET /fulfillment/orders` shows the oldest work first |
 | `RefundCompleted` | 24 h, or an earlier `RefundFailed` | Set `needs_attention` |
 
 A late reply still continues the saga and clears `needs_attention`. If a resent `ReserveInventory` succeeds after the order has already failed or been cancelled, the saga releases the stock again.
@@ -169,13 +180,22 @@ flowchart LR
 | Duplicate | `eventId` already recorded | Acknowledge and skip |
 | Business rejection | Not enough stock | Not an error: publish the failure event |
 
-**Retries block the partition on purpose.** Retry topics would let a later message for the same order overtake an earlier one. The total delay is about 31 seconds. The Notification Service is the exception: the order of its emails matters little, so it uses retry topics and a slow mail server does not hold up other messages.
+**Retries block the partition on purpose.** Retry topics would let a later message for the same order overtake an earlier one. The total delay is about 31 seconds. The Notification Service does not wait for its mail server in the listener. It only stores the email, and a job sends it, so a slow mail server holds up nothing.
 
 If `ReleaseInventory` still arrives before `ReserveInventory`, for example after a dead letter replay, Inventory stores a released reservation for that order. The late reserve finds it and is refused, so no stock is stranded. Payment does the same when `CancelPayment` arrives first.
 
 **Dead letter topics** are named `<topic>.<consumer>.dlt`. The consumer is part of the name because each group fails independently, and a replay must reach only the group that failed. They keep messages for 14 days. Replaying is a manual operator action after the cause is fixed, and is safe because consumers deduplicate. See [operator recovery](#operator-recovery).
 
 The implementation of all this is the library `services/platform-messaging`.
+
+## Emails
+
+The Notification Service stores one row per email, and a job sends what is due. The row is claimed and its next attempt scheduled before the email is sent, outside a transaction, as the Payment Service does with its provider.
+
+- `UNIQUE (order_id, type)` prevents a second email when a service repeats an event with a new `eventId`.
+- An email whose order is not known yet waits for `OrderCreated`.
+- A failed attempt is repeated after 30 seconds, then 1 minute, 2 minutes and so on, up to 64 minutes. After 10 attempts, about 3 hours, the email is `FAILED`, an alert fires, and an administrator can send it again with `POST /admin/notifications/{id}/retry`.
+- If the service stops after sending but before recording it, the customer gets the email twice. Recording it first could lose it instead. Both copies carry the same `Message-ID`, which some mail systems use to hide the second.
 
 ## Idempotency
 
@@ -186,6 +206,7 @@ The implementation of all this is the library `services/platform-messaging`.
 | Initiate payment | Order ID | `UNIQUE (order_id)` on payments, plus the provider's idempotency key |
 | Webhook | Provider event ID | Primary key `(provider, provider_event_id)` |
 | Refund | Refund ID, chosen by the saga | Primary key, plus the provider's idempotency key |
+| Email | Order ID and type | `UNIQUE (order_id, type)` |
 | Any message | `eventId` per consumer | Primary key `(consumer, event_id)` |
 
 Two simultaneous order requests with one key are settled by the database. The second insert waits for the first transaction, then finds the key and returns the original order.

@@ -16,3 +16,4 @@ Each record explains one decision, its alternatives and its cost. An accepted re
 | [0010](0010-trace-storage.md) | Tempo for traces, without a collector | Accepted |
 | [0011](0011-spring-boot-version.md) | Spring Boot version | Accepted |
 | [0012](0012-admin-refund-through-the-order-service.md) | Admin refunds go through the Order Service | Accepted |
+| [0013](0013-analytics-stores-facts.md) | Analytics stores facts, not totals | Accepted |

@@ -33,11 +33,13 @@ Each service generates an OpenAPI document from its code at `/v3/api-docs`. The 
 | Inventory | `GET /inventory/{sku}`, `GET /warehouses/{id}/inventory` | Admin, warehouse | Inventory |
 | Inventory | `POST /admin/inventory/adjustments`, `/admin/inventory/transfers` | Admin, warehouse | Inventory |
 | Transfers † | `GET /admin/inventory/transfers`; `POST /admin/inventory/transfers/{id}/receive` | Admin, warehouse | Inventory |
-| Warehouses † | `GET`, `POST /admin/warehouses`; `PUT /admin/warehouses/{id}` | Admin | Fulfillment |
-| Fulfillment | `GET /fulfillment/orders`; `POST /fulfillment/orders/{id}/pick`, `/pack`, `/ship` | Admin, warehouse | Fulfillment |
+| Warehouses † | `GET /admin/warehouses` | Admin, warehouse | Fulfillment |
+| Warehouses † | `POST /admin/warehouses`; `PUT /admin/warehouses/{id}` | Admin | Fulfillment |
+| Fulfillment | `GET /fulfillment/orders`, `GET /fulfillment/orders/{id}` †; `POST /fulfillment/orders/{id}/pick`, `/pack`, `/ship` | Admin, warehouse | Fulfillment |
 | Fulfillment † | `POST /fulfillment/orders/{id}/deliver` | Admin, warehouse | Fulfillment |
-| Analytics † | `GET /admin/analytics/...` | Admin | Analytics |
-| Dead letters † | `GET /admin/dead-letters/{service}`, `POST /admin/dead-letters/{service}/replay` | Admin | Catalog, Cart, Inventory, Order, Payment |
+| Notifications † | `GET /admin/notifications`, `POST /admin/notifications/{id}/retry` | Admin | Notification |
+| Analytics † | `GET /admin/analytics/revenue`, `/orders`, `/products`, `/inventory`, `/fulfillment` | Admin | Analytics |
+| Dead letters † | `GET /admin/dead-letters/{service}`, `POST /admin/dead-letters/{service}/replay` | Admin | Every service that consumes messages |
 
 † Added to the brief because a required page or workflow needs it.
 
@@ -58,9 +60,15 @@ Each service generates an OpenAPI document from its code at `/v3/api-docs`. The 
 
 The items come from the customer's cart and the prices from Catalog. `line2` and `region` are optional. Refusals are `409 CART_EMPTY`, `409 PRODUCT_UNAVAILABLE` and `409 PRICE_CHANGED`, and `503 CART_UNAVAILABLE` or `503 CATALOG_UNAVAILABLE` if a service is down. In all these cases nothing was stored, so the same key can be used again. Repeating a successful request returns the same order, even if the cart has changed since. The cart is kept until the order is confirmed.
 
-**`POST /orders/{id}/cancel`** returns `202`. The order is `CANCELLATION_PENDING` until its payment is closed and its stock released. If it was already paid, it becomes `REFUND_PENDING` and finally `REFUNDED`. Repeating the call changes nothing. An order that can no longer be cancelled gives `409 INVALID_ORDER_STATE`.
+**`POST /orders/{id}/cancel`** returns `202`. The order is `CANCELLATION_PENDING` until its payment is closed, or Fulfillment confirms that it has not shipped. If it was already paid, it becomes `REFUND_PENDING` and finally `REFUNDED`. If it shipped first, it becomes `SHIPPED`. Repeating the call changes nothing. An order that can no longer be cancelled gives `409 INVALID_ORDER_STATE`.
 
 **`GET /admin/orders`** filters by `customerId`, `status` and `needsAttention`. The last one finds orders whose process stopped because a service did not reply or a refund failed. **`POST /admin/orders/{id}/retry`** sends the command of the current step again, or answers `409 NOTHING_TO_RETRY`.
+
+**`GET /orders/{id}`** contains `shipment` with the carrier and tracking number once the order has shipped, and `null` before.
+
+**`POST /fulfillment/orders/{id}/pick`**, **`/pack`**, **`/ship`** and **`/deliver`** must be called in this order. Anything else gives `409 INVALID_FULFILLMENT_STATE`; repeating the last step changes nothing. `/ship` takes `{"carrier": "...", "trackingNumber": "..."}`, and a tracking number that another shipment of the carrier has gives `409 TRACKING_NUMBER_USED`. The ID is that of the fulfillment order, found with `GET /fulfillment/orders?orderId=...`.
+
+**`GET /admin/analytics/...`** accepts `from` and `to`, both whole days in UTC and included. The default is the last 30 days. More than 366 days give `400 INVALID_RANGE`. Amounts are reported per currency and never added across currencies. A refund counts on the day it was made, so the figures of past days do not change.
 
 **`POST /payments`** takes only an `orderId`. It does not decide the amount: the saga has already created the payment with the correct total. The call returns what the browser needs to complete it at the provider. Repeating it returns the same payment. If the saga has not reached that point, it returns `409 PAYMENT_NOT_READY`; the answer for another customer's order is the same.
 

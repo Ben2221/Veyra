@@ -55,6 +55,18 @@ spring:
               uri: ${veyra.services.payment}
               predicates:
                 - Path=/api/v1/payments/**,/api/v1/admin/payments/**,/api/v1/admin/dead-letters/payment/**
+            - id: fulfillment
+              uri: ${veyra.services.fulfillment}
+              predicates:
+                - Path=/api/v1/fulfillment/**,/api/v1/admin/warehouses/**,/api/v1/admin/dead-letters/fulfillment/**
+            - id: notification
+              uri: ${veyra.services.notification}
+              predicates:
+                - Path=/api/v1/admin/notifications/**,/api/v1/admin/dead-letters/notification/**
+            - id: analytics
+              uri: ${veyra.services.analytics}
+              predicates:
+                - Path=/api/v1/admin/analytics/**,/api/v1/admin/dead-letters/analytics/**
 
 veyra:
   services:
@@ -64,6 +76,9 @@ veyra:
     inventory: http://localhost:8084
     order: http://localhost:8085
     payment: http://localhost:8086
+    fulfillment: http://localhost:8087
+    notification: http://localhost:8088
+    analytics: http://localhost:8089
   gateway:
     allowed-origins: http://localhost:5173
     # 50 requests per second, with bursts of 100.

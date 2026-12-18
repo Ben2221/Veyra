@@ -1,6 +1,6 @@
 # Backend services
 
-The API Gateway, Identity, Catalog, Cart, Inventory, Order and Payment exist. The others follow in later phases. Responsibilities and ports are listed in [architecture.md](../docs/architecture.md#services).
+Responsibilities and ports are listed in [architecture.md](../docs/architecture.md#services).
 
 ## Layout
 
@@ -25,7 +25,7 @@ services/
 
 Run everything with `mvn verify` in this directory. CI and the Dockerfiles add `-s maven-settings.xml`, which downloads from a mirror of Maven Central. That needs Java 25, Maven and Docker.
 
-Most services so far are organised by feature (`account`, `session`, `product`, `stock`, `reservation`). Inventory and Payment use plain SQL instead of JPA, because their correctness lies in single statements and locks that must be visible. Order, with its larger domain, uses layers:
+Most services are organised by feature (`account`, `session`, `product`, `stock`, `reservation`). Inventory, Payment, Fulfillment, Notification and Analytics use plain SQL instead of JPA, because their correctness lies in single statements and locks that must be visible, or because they are mostly reports. Order, with its larger domain, uses layers:
 
 ```text
 order-service/

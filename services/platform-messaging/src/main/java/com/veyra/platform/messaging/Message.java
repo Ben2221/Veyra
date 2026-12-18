@@ -2,6 +2,7 @@ package com.veyra.platform.messaging;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 import tools.jackson.core.JacksonException;
@@ -22,6 +23,11 @@ public final class Message {
 
     public UUID eventId() {
         return envelope.eventId();
+    }
+
+    /** When the producer says it happened. Messages of different topics arrive in any order. */
+    public Instant occurredAt() {
+        return envelope.occurredAt();
     }
 
     /**

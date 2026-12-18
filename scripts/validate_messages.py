@@ -18,6 +18,8 @@ EXPECTED = {
     "InventoryReleased", "StockLevelChanged", "OrderCreated", "OrderCancelled", "OrderFailed",
     "InitiatePayment", "CancelPayment", "RefundPayment", "PaymentInitiated", "PaymentSucceeded", "PaymentFailed",
     "RefundInitiated", "RefundCompleted", "CommitReservation", "InventoryCommitted", "OrderConfirmed",
+    "FulfillmentRequested", "CancelFulfillment", "FulfillmentStarted", "FulfillmentCancelled", "ShipmentCreated",
+    "ShipmentDelivered", "WarehouseUpdated", "ProductCreated",
 }
 
 
