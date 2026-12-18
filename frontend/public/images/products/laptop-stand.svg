@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Aluminium laptop stand with laptop">
+  <title>Aluminium laptop stand with laptop</title>
+  <rect width="800" height="1000" fill="#e4e6ea"/>
+  <rect y="640" width="800" height="360" fill="#000" opacity="0.035"/>
+  <ellipse cx="400" cy="800" rx="250" ry="26" fill="#000" opacity="0.08"/>
+  
+  <path d="M230 760 l120 -330 h24 l-80 330z" fill="#b7bcc4"/>
+  <path d="M570 760 l-120 -330 h-24 l80 330z" fill="#a3a9b2"/>
+  <path d="M250 430 l300 -110 l20 40 l-300 110z" fill="#cfd3d9"/>
+  <path d="M270 300 l270 -100 l40 150 l-270 100z" fill="#4b5058"/>
+  <path d="M290 305 l230 -85 l30 115 l-230 85z" fill="#6a8fa3" opacity="0.6"/>
+
+</svg>

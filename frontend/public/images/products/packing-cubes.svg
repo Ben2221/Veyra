@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Three blue ripstop packing cubes">
+  <title>Three blue ripstop packing cubes</title>
+  <rect width="800" height="1000" fill="#e2e6ec"/>
+  <rect y="640" width="800" height="360" fill="#000" opacity="0.035"/>
+  <ellipse cx="400" cy="800" rx="250" ry="26" fill="#000" opacity="0.08"/>
+  
+  <rect x="210" y="590" width="380" height="180" rx="20" fill="#3c5a7a"/>
+  <rect x="240" y="440" width="320" height="160" rx="20" fill="#5878a0"/>
+  <rect x="270" y="310" width="260" height="140" rx="20" fill="#8aa4c4"/>
+  <path d="M230 615 h340 M260 465 h280 M290 335 h220" stroke="#ffffff" stroke-opacity="0.45" stroke-width="5" stroke-dasharray="10 8"/>
+
+</svg>

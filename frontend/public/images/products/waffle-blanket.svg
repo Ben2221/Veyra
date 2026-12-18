@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Terracotta cotton waffle blanket, folded">
+  <title>Terracotta cotton waffle blanket, folded</title>
+  <rect width="800" height="1000" fill="#e6e3dd"/>
+  <rect y="640" width="800" height="360" fill="#000" opacity="0.035"/>
+  <ellipse cx="400" cy="800" rx="250" ry="26" fill="#000" opacity="0.08"/>
+  
+  <rect x="180" y="420" width="440" height="340" rx="30" fill="#c96f4a"/>
+  <g stroke="#b45f3d" stroke-width="6">
+    <path d="M180 480 h440 M180 540 h440 M180 600 h440 M180 660 h440 M180 720 h440"/>
+    <path d="M240 420 v340 M300 420 v340 M360 420 v340 M420 420 v340 M480 420 v340 M540 420 v340"/>
+  </g>
+  <path d="M180 450 a30 30 0 0 1 30 -30 h380 a30 30 0 0 1 30 30 v20 h-440z" fill="#d98260"/>
+
+</svg>

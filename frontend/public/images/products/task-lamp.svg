@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Dimmable task lamp with adjustable arm">
+  <title>Dimmable task lamp with adjustable arm</title>
+  <rect width="800" height="1000" fill="#e8e2d6"/>
+  <rect y="640" width="800" height="360" fill="#000" opacity="0.035"/>
+  <ellipse cx="400" cy="800" rx="250" ry="26" fill="#000" opacity="0.08"/>
+  
+  <rect x="270" y="740" width="200" height="34" rx="17" fill="#2d2c2a"/>
+  <path d="M370 745 L300 500" stroke="#2d2c2a" stroke-width="18" stroke-linecap="round"/>
+  <path d="M300 500 L500 360" stroke="#2d2c2a" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="300" cy="500" r="18" fill="#c9a46a"/>
+  <path d="M470 330 l120 30 l-40 110 z" fill="#2d2c2a"/>
+  <path d="M553 470 l40 -110" stroke="#f3e2b5" stroke-width="10" stroke-linecap="round"/>
+  <path d="M575 420 l90 140 l-170 40z" fill="#f6e6b8" opacity="0.35"/>
+
+</svg>

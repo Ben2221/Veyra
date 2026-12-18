@@ -1,0 +1,147 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Veyra's palette: warm neutrals, one deep green accent, and four status colours. Components use
+ * only these names, so the dark theme is a second set of values, not a second set of classes.
+ */
+:root {
+  --canvas: #f7f6f3;
+  --surface: #ffffff;
+  --subtle: #f1efea;
+  --line: #e4e1da;
+  --line-strong: #d3cfc6;
+  --ink: #1a1917;
+  --ink-muted: #5f5b53;
+  --ink-faint: #8f8a80;
+  --accent: #2f5d50;
+  --accent-hover: #264c41;
+  --accent-soft: #e6efeb;
+  --on-accent: #f7f6f3;
+  --positive: #2e7d4f;
+  --positive-soft: #e5f2ea;
+  --warning: #9a5f0c;
+  --warning-soft: #f8eedd;
+  --negative: #b4382e;
+  --negative-soft: #f8e7e5;
+  --info: #3b5fa8;
+  --info-soft: #e7edf8;
+  --chart-1: #00805a;
+  --chart-2: #d0702a;
+  --chart-3: #4a6fd0;
+  --shadow: 0 1px 2px rgb(26 25 23 / 0.04), 0 4px 16px rgb(26 25 23 / 0.04);
+}
+
+.dark {
+  --canvas: #121211;
+  --surface: #1a1a18;
+  --subtle: #22211f;
+  --line: #2e2d2a;
+  --line-strong: #3d3b37;
+  --ink: #edebe6;
+  --ink-muted: #a6a198;
+  --ink-faint: #75716a;
+  --accent: #82b8a5;
+  --accent-hover: #9ccab9;
+  --accent-soft: #1e2b27;
+  --on-accent: #0f1a16;
+  --positive: #6cc08f;
+  --positive-soft: #18291f;
+  --warning: #e2a64a;
+  --warning-soft: #2e2415;
+  --negative: #ee7c70;
+  --negative-soft: #331b19;
+  --info: #8aa6e6;
+  --info-soft: #1b2233;
+  --chart-1: #3fae86;
+  --chart-2: #dc7a30;
+  --chart-3: #7d98f0;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.2);
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --shadow-card: var(--shadow);
+}
+
+@layer base {
+  html {
+    @apply bg-canvas text-ink antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply min-h-dvh font-sans text-[15px] leading-6;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+  ::selection {
+    @apply bg-accent-soft text-ink;
+  }
+}
+
+@utility select-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238f8a80' stroke-width='1.5'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 0.6rem center;
+  background-size: 14px;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes veyra-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-enter {
+  animation: veyra-fade-in 180ms ease-out both;
+}

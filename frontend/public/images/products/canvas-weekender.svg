@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Olive waxed canvas weekender bag">
+  <title>Olive waxed canvas weekender bag</title>
+  <rect width="800" height="1000" fill="#e9e4da"/>
+  <rect y="640" width="800" height="360" fill="#000" opacity="0.035"/>
+  <ellipse cx="400" cy="800" rx="250" ry="26" fill="#000" opacity="0.08"/>
+  
+  <path d="M310 440 c0 -120 180 -120 180 0" fill="none" stroke="#5b4630" stroke-width="22"/>
+  <path d="M180 470 h440 a30 30 0 0 1 30 30 l-20 240 a40 40 0 0 1 -40 36 h-410 a40 40 0 0 1 -40 -36 l-20 -240 a30 30 0 0 1 30 -30z" fill="#6b6f4a"/>
+  <path d="M180 470 h440 a30 30 0 0 1 30 30 v20 h-500 v-20 a30 30 0 0 1 30 -30z" fill="#5d6140"/>
+  <rect x="250" y="560" width="300" height="120" rx="10" fill="#5d6140"/>
+  <rect x="380" y="540" width="40" height="50" rx="6" fill="#5b4630"/>
+
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Black stoneware mug">
+  <title>Black stoneware mug</title>
+  <rect width="800" height="1000" fill="#e9e3d8"/>
+  <rect y="640" width="800" height="360" fill="#000" opacity="0.035"/>
+  <ellipse cx="400" cy="800" rx="250" ry="26" fill="#000" opacity="0.08"/>
+  
+  <path d="M520 470 h40 a70 70 0 0 1 0 140 h-40" fill="none" stroke="#2b2a28" stroke-width="34"/>
+  <path d="M250 400 h280 v330 a40 40 0 0 1 -40 40 h-200 a40 40 0 0 1 -40 -40z" fill="#2b2a28"/>
+  <path d="M250 400 h280 v36 h-280z" fill="#3a3835"/>
+  <path d="M285 450 v250" stroke="#ffffff" stroke-opacity="0.08" stroke-width="18" stroke-linecap="round"/>
+
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Dark green A5 dotted notebook">
+  <title>Dark green A5 dotted notebook</title>
+  <rect width="800" height="1000" fill="#e3e7e4"/>
+  <rect y="640" width="800" height="360" fill="#000" opacity="0.035"/>
+  <ellipse cx="400" cy="800" rx="250" ry="26" fill="#000" opacity="0.08"/>
+  
+  <rect x="250" y="300" width="320" height="440" rx="14" fill="#2f4f46"/>
+  <rect x="250" y="300" width="28" height="440" rx="10" fill="#27433b"/>
+  <rect x="520" y="300" width="16" height="440" fill="#c9a46a"/>
+  <g fill="#ffffff" opacity="0.22">
+    <circle cx="330" cy="380" r="4"/><circle cx="370" cy="380" r="4"/><circle cx="410" cy="380" r="4"/><circle cx="450" cy="380" r="4"/><circle cx="490" cy="380" r="4"/>
+    <circle cx="330" cy="420" r="4"/><circle cx="370" cy="420" r="4"/><circle cx="410" cy="420" r="4"/><circle cx="450" cy="420" r="4"/><circle cx="490" cy="420" r="4"/>
+  </g>
+  <rect x="320" y="600" width="140" height="10" rx="5" fill="#ffffff" opacity="0.5"/>
+
+</svg>

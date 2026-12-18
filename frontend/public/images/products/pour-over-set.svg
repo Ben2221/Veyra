@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Glass pour-over carafe with steel filter">
+  <title>Glass pour-over carafe with steel filter</title>
+  <rect width="800" height="1000" fill="#dfe5e1"/>
+  <rect y="640" width="800" height="360" fill="#000" opacity="0.035"/>
+  <ellipse cx="400" cy="800" rx="250" ry="26" fill="#000" opacity="0.08"/>
+  
+  <path d="M300 520 h200 l30 210 a50 50 0 0 1 -50 56 h-160 a50 50 0 0 1 -50 -56z" fill="#ffffff" fill-opacity="0.55" stroke="#9fb3ab" stroke-width="6"/>
+  <path d="M310 640 h180 l15 95 a40 40 0 0 1 -40 44 h-130 a40 40 0 0 1 -40 -44z" fill="#6b4a33"/>
+  <path d="M270 390 h260 l-80 130 h-100z" fill="#b9c4c0" stroke="#8d9b95" stroke-width="6"/>
+  <rect x="250" y="370" width="300" height="26" rx="13" fill="#8d9b95"/>
+  <path d="M350 300 c0 -30 30 -30 30 -60 M420 300 c0 -30 30 -30 30 -60" stroke="#8d9b95" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.6"/>
+
+</svg>

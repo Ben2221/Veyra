@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Stack of stonewashed linen duvet covers">
+  <title>Stack of stonewashed linen duvet covers</title>
+  <rect width="800" height="1000" fill="#ece7df"/>
+  <rect y="640" width="800" height="360" fill="#000" opacity="0.035"/>
+  <ellipse cx="400" cy="800" rx="250" ry="26" fill="#000" opacity="0.08"/>
+  
+  <rect x="190" y="620" width="420" height="140" rx="26" fill="#cdbfa9"/>
+  <rect x="200" y="500" width="400" height="130" rx="26" fill="#ddd2c0"/>
+  <rect x="210" y="390" width="380" height="120" rx="26" fill="#e9e0d1"/>
+  <path d="M230 450 q90 -20 180 0 t160 0" fill="none" stroke="#cdbfa9" stroke-width="5"/>
+  <path d="M220 565 q100 -20 200 0 t160 0" fill="none" stroke="#c4b69f" stroke-width="5"/>
+
+</svg>
