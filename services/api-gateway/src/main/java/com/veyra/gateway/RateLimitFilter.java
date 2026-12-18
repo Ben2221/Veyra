@@ -1,7 +1,9 @@
 package com.veyra.gateway;
 
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -27,10 +29,17 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
     /** RedisRateLimiter allows the request and reports this value when Redis fails. */
     private static final String REDIS_FAILED = "-1";
 
+    /** Set by a trusted proxy to the address of its own client. */
+    static final String REAL_IP = "X-Real-IP";
+
+    /** Only the characters of an IPv4 or IPv6 address, so that a header cannot become a long key. */
+    private static final Pattern ADDRESS = Pattern.compile("[0-9A-Fa-f:.]{2,45}");
+
     private final RedisRateLimiter general;
     private final RedisRateLimiter credentials;
     private final GatewayProperties properties;
     private final Problems problems;
+    private final Set<InetAddress> trustedProxies;
 
     public RateLimitFilter(@Qualifier("generalRateLimiter") RedisRateLimiter general,
             @Qualifier("credentialRateLimiter") RedisRateLimiter credentials,
@@ -39,6 +48,8 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         this.credentials = credentials;
         this.properties = properties;
         this.problems = problems;
+        // Literal addresses only: ofLiteral never consults DNS, and exact matches leave no range to get wrong.
+        this.trustedProxies = Set.copyOf(properties.trustedProxies().stream().map(InetAddress::ofLiteral).toList());
     }
 
     @Override
@@ -47,7 +58,9 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         RedisRateLimiter limiter = strict ? credentials : general;
         GatewayProperties.Limit limit = strict ? properties.credentials() : properties.general();
 
-        return limiter.isAllowed(strict ? "credentials" : "general", clientAddress(exchange)).flatMap(result -> {
+        String client = clientAddress(exchange.getRequest().getRemoteAddress(),
+                exchange.getRequest().getHeaders().getFirst(REAL_IP), trustedProxies);
+        return limiter.isAllowed(strict ? "credentials" : "general", client).flatMap(result -> {
             if (strict && REDIS_FAILED.equals(result.getHeaders().get(RedisRateLimiter.REMAINING_HEADER))) {
                 return problems.write(exchange, HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE",
                         "Signing in is temporarily unavailable.");
@@ -63,12 +76,19 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
     }
 
     /**
-     * The address of the direct connection. X-Forwarded-For is ignored, because a client can
-     * set it freely. When Nginx is added, its address must be configured as a trusted proxy.
+     * The address of the direct connection, unless that is a trusted proxy: then the address the
+     * proxy reports in X-Real-IP. X-Forwarded-For is ignored, because a client can set it freely
+     * and a proxy only appends to it. A client's own X-Real-IP is ignored for the same reason.
      */
-    private static String clientAddress(ServerWebExchange exchange) {
-        InetSocketAddress address = exchange.getRequest().getRemoteAddress();
-        return address == null ? "unknown" : address.getAddress().getHostAddress();
+    static String clientAddress(InetSocketAddress remote, String realIp, Set<InetAddress> trustedProxies) {
+        if (remote == null || remote.getAddress() == null) {
+            return "unknown";
+        }
+        InetAddress peer = remote.getAddress();
+        if (trustedProxies.contains(peer) && realIp != null && ADDRESS.matcher(realIp.strip()).matches()) {
+            return realIp.strip();
+        }
+        return peer.getHostAddress();
     }
 
     @Override

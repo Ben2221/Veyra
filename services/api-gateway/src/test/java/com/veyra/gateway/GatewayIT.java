@@ -47,6 +47,8 @@ class GatewayIT {
         // Nothing listens here.
         registry.add("veyra.services.payment", () -> "http://localhost:1");
         registry.add("veyra.services.catalog", () -> "http://localhost:1");
+        // The tests connect from loopback, so they stand in for the frontend's Nginx.
+        registry.add("veyra.gateway.trusted-proxies", () -> "127.0.0.1,::1");
     }
 
     @BeforeEach
@@ -138,6 +140,15 @@ class GatewayIT {
                 .body("code", equalTo("RATE_LIMITED"));
         // The limits are independent.
         given().when().post("/api/v1/auth/refresh").then().statusCode(200);
+    }
+
+    @Test
+    void aTrustedProxyGivesEachOfItsClientsTheirOwnLimit() {
+        for (int i = 0; i < 10; i++) {
+            given().header("X-Real-IP", "198.51.100.1").when().post("/api/v1/auth/login").then().statusCode(200);
+        }
+        given().header("X-Real-IP", "198.51.100.1").when().post("/api/v1/auth/login").then().statusCode(429);
+        given().header("X-Real-IP", "198.51.100.2").when().post("/api/v1/auth/login").then().statusCode(200);
     }
 
     @Test
