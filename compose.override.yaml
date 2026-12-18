@@ -5,6 +5,13 @@ services:
   api-gateway:
     ports: ["127.0.0.1:${GATEWAY_HOST_PORT:-8080}:8080"]
 
+  # The application: http://localhost:8000
+  frontend:
+    environment:
+      # Lets the browser post the test payment to the simulator (Content-Security-Policy connect-src).
+      PAYMENT_CHECKOUT_ORIGIN: http://localhost:${PAYMENT_SIMULATOR_HOST_PORT:-8095}
+    ports: ["127.0.0.1:${WEB_HOST_PORT:-8000}:8080"]
+
   catalog-service:
     environment:
       # Adds sample products.

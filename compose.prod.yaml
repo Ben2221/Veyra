@@ -2,8 +2,9 @@
 #
 #   docker compose -f compose.yaml -f compose.prod.yaml up -d
 #
-# Publishes no ports: Nginx becomes the only public entry point when the gateway
-# and frontend exist. This overlay is a hardening baseline, not a highly
+# Publishes no ports yet. The frontend's Nginx is the only entry point; it is
+# published once TLS is in front of it (Phase 8), because the refresh cookie is
+# only sent over HTTPS. This overlay is a hardening baseline, not a highly
 # available deployment; docs/deployment.md describes that target.
 
 x-hardening: &hardening
@@ -16,6 +17,8 @@ x-hardening: &hardening
       max-file: "5"
 
 services:
+  frontend:
+    <<: *hardening
   api-gateway:
     <<: *hardening
   identity-service:

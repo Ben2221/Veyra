@@ -38,11 +38,26 @@ echo "Containers"
 for service in postgres redis-cache redis-cart kafka prometheus grafana kafka-ui mailpit \
   identity-service catalog-service cart-service inventory-service order-service \
   payment-simulator payment-service fulfillment-service notification-service analytics-service \
-  api-gateway; do
+  api-gateway frontend; do
   check "$service is healthy" retry 180 is_healthy "$service"
 done
 check "kafka-init completed" retry 120 has_completed kafka-init
 check "tempo is ready" retry 90 http_ok "http://localhost:${TEMPO_HOST_PORT}/ready"
+
+echo "Frontend"
+web="http://localhost:${WEB_HOST_PORT:-8000}"
+headers="$(curl -fsS -m 5 -D - -o /dev/null "$web/")"
+page_ok() { curl -fsS -m 5 "$1" | grep -q 'id="root"'; }
+check "serves the application" page_ok "$web/"
+check "serves client-side routes" page_ok "$web/admin/orders"
+[[ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$web/assets/missing.js")" == 404 ]] \
+  && pass "a missing asset is not the page" || fail "a missing asset is not the page"
+grep -qi "^content-security-policy: .*connect-src 'self' http://localhost:${PAYMENT_SIMULATOR_HOST_PORT}" <<< "$headers" \
+  && pass "sends a Content-Security-Policy" || fail "sends a Content-Security-Policy"
+grep -qi '^server: nginx\s*$' <<< "$headers" \
+  && pass "hides the Nginx version" || fail "hides the Nginx version"
+api_ok() { curl -fsS -m 10 "$web/api/v1/products?size=1" | grep -q '"items"'; }
+check "forwards /api to the gateway" retry 60 api_ok
 
 echo "PostgreSQL isolation"
 # Connects to the service name, not 127.0.0.1: the image trusts loopback

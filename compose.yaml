@@ -22,6 +22,7 @@ services:
   # Does not wait for Payment, Notification and Analytics: the shop is useful without them.
   api-gateway:
     <<: *service
+    networks: [data, observability, edge]
     image: veyra/api-gateway:local
     build:
       context: services
@@ -54,6 +55,21 @@ services:
       VEYRA_SERVICES_ANALYTICS: http://analytics-service:8089
       SPRING_DATA_REDIS_HOST: redis-cache
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?run scripts/init-env.sh}
+      # Only the frontend's Nginx may name the client in X-Real-IP; see docs/security.md.
+      VEYRA_GATEWAY_TRUSTEDPROXIES: ${EDGE_PROXY_ADDRESS:-172.30.250.10}
+
+  # Serves the storefront and the admin area, and forwards /api to the gateway,
+  # so the browser talks to a single origin. Nginx resolves the gateway per
+  # request, so it does not wait for it.
+  frontend:
+    image: veyra/frontend:local
+    build:
+      context: frontend
+    restart: unless-stopped
+    networks:
+      edge:
+        ipv4_address: ${EDGE_PROXY_ADDRESS:-172.30.250.10}
+    mem_limit: 64m
 
   identity-service:
     <<: *service
@@ -419,11 +435,17 @@ services:
     networks: [observability]
     mem_limit: 512m
 
-# Application services join both networks. The observability tools never need
-# a route to the data stores.
+# Application services join data and observability; the observability tools
+# never need a route to the data stores. Only the gateway joins edge.
 networks:
   data:
   observability:
+  # Nginx and the gateway only. The fixed subnet gives Nginx a fixed address,
+  # which the gateway trusts; change both if the range is taken on the host.
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.30.250.0/24}
 
 volumes:
   postgres-data:

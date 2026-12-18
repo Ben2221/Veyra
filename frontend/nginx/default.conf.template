@@ -1,0 +1,66 @@
+# Rendered at start-up by the image's entrypoint, which replaces only the
+# variables set in the environment: ${GATEWAY_UPSTREAM} and
+# ${PAYMENT_CHECKOUT_ORIGIN}. Nginx's own $variables are left alone.
+
+map $host $veyra_csp {
+    default "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' ${PAYMENT_CHECKOUT_ORIGIN}; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
+}
+
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    # Docker's embedded DNS. Resolving per request lets Nginx start before the
+    # gateway, and follow it when the container is replaced.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # The gateway trusts X-Real-IP from this container's fixed address only
+    # (veyra.gateway.trusted-proxies), so each shopper has their own rate limit.
+    # X-Forwarded-For is not sent: the gateway ignores it.
+    location /api/ {
+        set $gateway http://${GATEWAY_UPSTREAM};
+        proxy_pass $gateway;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_read_timeout 30s;
+        client_max_body_size 1m;
+    }
+
+    # Content-hashed by Vite: a changed file gets a new name.
+    location /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        expires 1y;
+        try_files $uri =404;
+    }
+
+    location /images/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        expires 1d;
+        try_files $uri =404;
+    }
+
+    # Every other path is a client-side route. The page itself is revalidated on
+    # each visit so that a release reaches the browser at once.
+    location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        expires -1;
+        try_files $uri /index.html;
+    }
+}
