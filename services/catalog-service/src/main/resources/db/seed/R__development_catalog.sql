@@ -44,6 +44,25 @@ from (values
 ) as seed (number, position, sku, name, price)
 on conflict do nothing;
 
+-- Pictures served by the frontend from frontend/public/images/products.
+insert into product_images (product_id, position, url, alt_text)
+select ('0197a1c0-0000-7000-8000-00000000a0' || number)::uuid, 0, '/images/products/' || file || '.svg', alt
+from (values
+    ('01', 'stoneware-mug',    'Black stoneware mug'),
+    ('02', 'pour-over-set',    'Glass pour-over carafe with steel filter'),
+    ('03', 'walnut-board',     'End-grain walnut cutting board'),
+    ('04', 'laptop-stand',     'Aluminium laptop stand with laptop'),
+    ('05', 'wool-desk-mat',    'Grey merino felt desk mat with keyboard and mouse'),
+    ('06', 'task-lamp',        'Dimmable task lamp with adjustable arm'),
+    ('07', 'dotted-notebook',  'Dark green A5 dotted notebook'),
+    ('08', 'canvas-weekender', 'Olive waxed canvas weekender bag'),
+    ('09', 'packing-cubes',    'Three blue ripstop packing cubes'),
+    ('10', 'insulated-bottle', 'Green double-walled steel bottle'),
+    ('11', 'linen-duvet',      'Stack of stonewashed linen duvet covers'),
+    ('12', 'waffle-blanket',   'Terracotta cotton waffle blanket, folded')
+) as seed (number, file, alt)
+on conflict do nothing;
+
 -- Tells other services about products that were never announced.
 insert into outbox_messages (event_id, topic, partition_key, envelope)
 select p.event_id, 'veyra.catalog.events', p.id, jsonb_build_object(
