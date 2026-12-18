@@ -69,16 +69,19 @@ Each phase is verified and reviewed before the next one starts.
 
 ## Phase 7: Frontend
 
-- [ ] Design system with light and dark themes
-- [ ] Product images for the seed data
-- [ ] Storefront
-- [ ] Admin dashboard
-- [ ] Component and end-to-end tests
+- [x] Design system with light and dark themes
+- [x] Product images for the seed data
+- [x] Storefront
+- [x] Admin dashboard
+- [x] Component and end-to-end tests
+- [x] Frontend served by Nginx in Compose, with a Content-Security-Policy
+- [x] Gateway trusts `X-Real-IP` from Nginx only
+- [ ] Review and approve Phase 7
 
 ## Phase 8: Production engineering
 
 - [ ] Order trace across at least three services
 - [ ] Grafana dashboards and alerts, including consumer lag for stopped consumers
 - [ ] Load and security tests
-- [ ] Nginx, TLS, Kafka authentication, separate migration roles
+- [ ] TLS in front of Nginx, `Strict-Transport-Security`, Kafka authentication, separate migration roles
 - [ ] Cloud deployment guide and backup restore exercise
