@@ -43,7 +43,9 @@ test('a new customer orders, pays, and follows the order to delivery', async ({ 
     await customer.getByRole('link', { name: /Stoneware Mug/ }).first().click();
     await expect(customer.getByRole('heading', { level: 1, name: 'Stoneware Mug' })).toBeVisible();
     await customer.getByRole('button', { name: 'Add to cart' }).click();
-    await customer.goto('/cart');
+    // A page load would abandon the request, so wait for its answer and stay in the application.
+    await expect(customer.getByText('Stoneware Mug added to your cart.')).toBeVisible();
+    await customer.getByRole('link', { name: 'Cart' }).click();
     await expect(customer.getByText('Stoneware Mug').first()).toBeVisible();
     await snapshot(customer, 'cart');
     await customer.getByRole('link', { name: 'Check out' }).click();
@@ -117,7 +119,9 @@ test('a declined payment can be tried again', async ({ page }) => {
   await page.goto('/products');
   await page.getByRole('link', { name: /Dotted Notebook/ }).first().click();
   await page.getByRole('button', { name: 'Add to cart' }).click();
-  await page.goto('/checkout');
+  await expect(page.getByText('Dotted Notebook added to your cart.')).toBeVisible();
+  await page.getByRole('link', { name: 'Cart' }).click();
+  await page.getByRole('link', { name: 'Check out' }).click();
   await page.getByLabel('Full name').fill('Alan Turing');
   await page.getByLabel('Address', { exact: true }).fill('2 Bletchley Road');
   await page.getByLabel('City').fill('Arlington');

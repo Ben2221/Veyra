@@ -137,7 +137,7 @@ function CartLink() {
     <Link
       to="/cart"
       className="relative grid size-9 place-items-center rounded-lg text-ink-muted hover:bg-subtle hover:text-ink"
-      aria-label={count ? `Cart, ${count} items` : 'Cart'}
+      aria-label={count ? `Cart, ${count} ${count === 1 ? 'item' : 'items'}` : 'Cart'}
     >
       <BagIcon width={18} height={18} />
       {count > 0 && (
