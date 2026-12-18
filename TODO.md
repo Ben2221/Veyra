@@ -65,7 +65,7 @@ Each phase is verified and reviewed before the next one starts.
 - [x] Cancellation race with shipment
 - [x] Email notifications, with Mailpit in development
 - [x] Analytics facts and reports (the brief's roadmap does not assign Analytics to a phase)
-- [ ] Review and approve Phase 6
+- [x] Review and approve Phase 6
 
 ## Phase 7: Frontend
 

@@ -2,9 +2,9 @@
 
 **Updated:** 2026-12-17
 **Phase:** 6 of 8, fulfillment and notifications
-**State:** complete and verified in CI. Awaiting the project owner's approval
+**State:** complete, verified in CI and approved by the project owner
 
-Phase 1 was approved on 2026-12-16, Phases 2, 3, 4 and 5 on 2026-12-17. Phase 7 does not start until Phase 6 is approved.
+Phase 1 was approved on 2026-12-16, Phases 2, 3, 4 and 5 on 2026-12-17, and Phase 6 on 2026-12-18.
 
 **Nothing has ever been run against a real payment provider.** All payment results below come from the simulator in this repository. Emails have only been sent to Mailpit, a development tool that keeps them.
 
