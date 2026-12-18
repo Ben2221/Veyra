@@ -193,13 +193,15 @@ function OrderView({ order }: { order: OrderDetail }) {
 function Progress({ status }: { status: OrderStatus }) {
   const reached = MILESTONES.map((milestone, index) => index === 0 || milestone.reached.includes(status));
   const current = reached.lastIndexOf(true);
+  // The current step is still under way, except delivery, which is the end.
+  const done = (index: number) => reached[index] && (index < current || status === 'DELIVERED');
   return (
     <ol className="mt-8 grid grid-cols-5 gap-2" aria-label="Order progress">
       {MILESTONES.map((milestone, index) => (
         <li key={milestone.label} aria-current={index === current ? 'step' : undefined}>
           <div className={cx('h-1 rounded-full', reached[index] ? 'bg-accent' : 'bg-line')} />
           <p className={cx('mt-2 flex items-center gap-1 text-[13px]', reached[index] ? 'text-ink' : 'text-ink-faint')}>
-            {reached[index] && index < current && <CheckIcon className="text-accent" width={13} height={13} />}
+            {done(index) && <CheckIcon className="text-accent" width={13} height={13} />}
             {milestone.label}
           </p>
         </li>
